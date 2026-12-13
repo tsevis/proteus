@@ -34,6 +34,10 @@ struct PlannedMove: Sendable {
 struct MoveResult: Sendable {
     let move: PlannedMove
     let error: Error?
+    /// Where the item is now, if it moved: its destination, or the temporary
+    /// name it was stranded under, which the journal records so Undo can
+    /// still put it back.
+    let location: URL?
 }
 
 /// Carries out moves whose destinations may be one another's sources.
@@ -54,13 +58,13 @@ enum MoveSet {
                 let first = pending.removeFirst()
                 switch park(first) {
                 case .success(let parked): pending.append(parked)
-                case .failure(let error): results.append(MoveResult(move: first, error: error))
+                case .failure(let error): results.append(MoveResult(move: first, error: error, location: nil))
                 }
                 continue
             }
             let readyTags = Set(ready.map(\.tag))
             pending.removeAll { readyTags.contains($0.tag) }
-            results += ready.map { MoveResult(move: $0, error: complete($0)) }
+            results += ready.map(complete)
         }
         return results
     }
@@ -86,18 +90,19 @@ enum MoveSet {
 
     /// Makes one move. A parked item whose last step fails goes back to
     /// where it started, never staying under its temporary name.
-    private static func complete(_ move: PlannedMove) -> Error? {
+    private static func complete(_ move: PlannedMove) -> MoveResult {
         do {
             if let problem = FileActions.checkUnchanged(move.source, expected: move.fileID) { throw problem }
             try FileActions.move(move.source, to: move.destination, fileID: move.fileID)
-            return nil
+            return MoveResult(move: move, error: nil, location: move.destination)
         } catch {
-            guard move.source != move.origin else { return error }
+            guard move.source != move.origin else { return MoveResult(move: move, error: error, location: nil) }
             do {
                 try FileManager.default.moveItem(at: move.source, to: move.origin)
-                return error
+                return MoveResult(move: move, error: error, location: nil)
             } catch {
-                return RenameError.stranded(move.source.lastPathComponent)
+                return MoveResult(move: move, error: RenameError.stranded(move.source.lastPathComponent),
+                                  location: move.source)
             }
         }
     }

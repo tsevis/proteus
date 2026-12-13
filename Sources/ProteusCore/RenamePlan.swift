@@ -32,11 +32,28 @@ public enum RenamePlanner {
             .map { slotKey($0.item, $0.item.name) })
         while true {
             let steps = planOnce(proposals, numberClashes: numberClashes, occupant: occupant, vacating: vacating)
-            let staying = Set(steps.filter { !$0.isChange }.map { slotKey($0.item, $0.item.name) })
-            let stillVacating = vacating.subtracting(staying)
-            if stillVacating == vacating { return steps }
+            let stillVacating = vacating.subtracting(staysPut(steps, vacating: vacating))
+            // A cancelled plan is thrown away by its caller; stop early.
+            if stillVacating == vacating || Task.isCancelled { return steps }
             vacating = stillVacating
         }
+    }
+
+    /// The names in `vacating` that will not be freed after all: those of
+    /// blocked items, and, following the chain in one pass, those of every
+    /// item that was counting on a name one of them keeps (1→2, 2→3, 3→4
+    /// with 4 taken blocks the whole chain, not one link per plan).
+    private static func staysPut(_ steps: [RenameStep], vacating: Set<String>) -> Set<String> {
+        let takers = Dictionary(steps.filter(\.isChange).map { (slotKey($0.item, $0.newName), slotKey($0.item, $0.item.name)) },
+                                uniquingKeysWith: { first, _ in first })
+        var kept = Set(steps.filter { !$0.isChange }.map { slotKey($0.item, $0.item.name) }).intersection(vacating)
+        var queue = Array(kept)
+        while let slot = queue.popLast() {
+            guard let taker = takers[slot], vacating.contains(taker), !kept.contains(taker) else { continue }
+            kept.insert(taker)
+            queue.append(taker)
+        }
+        return kept
     }
 
     /// Names are compared ignoring case and normalisation: on a standard Mac

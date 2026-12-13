@@ -40,9 +40,11 @@ public enum FileActions {
             }
         let levels = Dictionary(grouping: moves) { $0.source.pathComponents.count }.sorted { $0.key > $1.key }
         let results = levels.flatMap { MoveSet.perform($0.value) }
+        // Stranded items are recorded too, at their temporary name, so Undo
+        // can put them back.
         let entries = results.compactMap { result -> JournalEntry? in
-            guard result.error == nil, let fileID = result.move.fileID else { return nil }
-            return JournalEntry(original: result.move.origin, current: result.move.destination, fileID: fileID)
+            guard let location = result.location, let fileID = result.move.fileID else { return nil }
+            return JournalEntry(original: result.move.origin, current: location, fileID: fileID)
         }
         let failures = invalid + results.compactMap { result in
             result.error.map { "\(result.move.label): \($0.localizedDescription)" }

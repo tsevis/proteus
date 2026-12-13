@@ -58,10 +58,11 @@ extension SearchModel {
         guard needsDates, !missing.isEmpty, !isBusy else { return }
         let mine = generation
         let shown = status
+        let reading = String(localized: "Reading photo dates…")
         // Busy while reading, so Rename cannot confirm a plan the dates are about to change.
         isBusy = true
         isReadingDates = true
-        status = String(localized: "Reading photo dates…")
+        status = reading
         datesTask = Task {
             defer {
                 isBusy = false
@@ -72,7 +73,9 @@ extension SearchModel {
                 guard mine == generation else { return }
                 datesTried.formUnion(missing.map(\.id))
                 takenDates.merge(found) { $1 }
-                status = shown
+                // Only take back this task's own message: a rename's report
+                // may have been put in front of it meanwhile.
+                status = status == reading ? shown : status.replacingOccurrences(of: reading, with: shown)
                 replan()
             } catch {
                 guard mine == generation else { return }

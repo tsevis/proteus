@@ -106,6 +106,24 @@ import Testing
         #expect(steps.first { $0.item.name == "a.txt" }?.problem == .alreadyExists("b.txt"))
     }
 
+    // Blocking a chain one link per plan meant n plans of n disk lookups:
+    // seconds of frozen planning on a long renumbering whose end is taken.
+    @Test func blocksALongChainInFewPasses() throws {
+        let length = 50
+        for number in 1...length + 1 { try write("\(number).txt") }
+        let items = try box.scan("").filter { $0.name != "\(length + 1).txt" }
+        let proposals = items.map { item in
+            (item: item, name: "\(Int(item.url.deletingPathExtension().lastPathComponent)! + 1).txt")
+        }
+        var lookups = 0
+        let steps = RenamePlanner.plan(proposals, numberClashes: false) { url in
+            lookups += 1
+            return FileScanner.fileID(at: url)
+        }
+        #expect(steps.allSatisfy { $0.problem != nil })
+        #expect(lookups <= 4 * length)
+    }
+
     // A hand-picked a.txt must follow its file to b.txt, not stay on the name.
     @Test func followsPickedPathsThroughASwap() throws {
         try write("a.txt")

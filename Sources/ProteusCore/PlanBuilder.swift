@@ -50,6 +50,8 @@ public enum PlanBuilder {
         }
         try Task.checkCancellation()
         let proposals = zip(inputs.items, names).map { (item: $0, name: $1) }
-        return RenamePlanner.plan(proposals, numberClashes: inputs.mode == .batch && inputs.numberClashes)
+        let steps = RenamePlanner.plan(proposals, numberClashes: inputs.mode == .batch && inputs.numberClashes)
+        try Task.checkCancellation()
+        return steps
     }
 }

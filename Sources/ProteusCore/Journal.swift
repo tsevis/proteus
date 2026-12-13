@@ -40,11 +40,16 @@ public struct Journal: Codable, Sendable {
         }
         let results = Self.levels(moves).flatMap(MoveSet.perform)
         let failed = results.filter { $0.error != nil }
-        let keptTags = Set(failed.map(\.move.tag))
+        // An entry not put back stays, at wherever its item now is (a
+        // temporary name, if it was stranded half-way through a swap).
+        let stillThere = Dictionary(failed.map { ($0.move.tag, $0.location) }, uniquingKeysWith: { first, _ in first })
+        let kept = entries.enumerated().compactMap { index, entry -> JournalEntry? in
+            guard let location = stillThere[index] else { return nil }
+            return JournalEntry(original: entry.original, current: location ?? entry.current, fileID: entry.fileID)
+        }
         let failures = failed.compactMap { result in result.error.map { "\(result.move.label): \($0.localizedDescription)" } }
         return ActionOutcome(report: ActionReport(succeeded: results.count - failed.count, failures: failures),
-                             journal: Journal(kind: kind, date: date,
-                                              entries: entries.enumerated().filter { keptTags.contains($0.offset) }.map(\.element)))
+                             journal: Journal(kind: kind, date: date, entries: kept))
     }
 
     /// Splits moves into runs of equal depth (of where each item goes back
