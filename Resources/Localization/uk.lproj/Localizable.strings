@@ -155,3 +155,4 @@
 "Search stopped." = "Пошук зупинено.";
 "Reading photo dates…" = "Читання дат зйомки…";
 "Stopped reading photo dates: items not read use their creation date." = "Читання дат зйомки зупинено: для непрочитаних елементів використано дату створення.";
+"Could not finish the rename: left as “%@” in the same folder" = "Не вдалося завершити перейменування: залишено як «%@» у тій самій папці";

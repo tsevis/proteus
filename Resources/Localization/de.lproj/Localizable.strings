@@ -155,3 +155,4 @@
 "Search stopped." = "Suche gestoppt.";
 "Reading photo dates…" = "Aufnahmedaten werden gelesen …";
 "Stopped reading photo dates: items not read use their creation date." = "Lesen der Aufnahmedaten gestoppt: Nicht gelesene Objekte verwenden ihr Erstellungsdatum.";
+"Could not finish the rename: left as “%@” in the same folder" = "Umbenennen nicht abgeschlossen: liegt als „%@“ im selben Ordner";

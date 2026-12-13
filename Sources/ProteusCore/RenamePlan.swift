@@ -24,12 +24,30 @@ public enum RenamePlanner {
 
     public static func plan(_ proposals: [(item: FoundItem, name: String)], numberClashes: Bool,
                             occupant: (URL) -> FileFingerprint? = FileScanner.fileID) -> [RenameStep] {
-        // Names are compared ignoring case and normalisation: on a standard
-        // Mac volume `Pete.txt` and `pete.txt` are the same file.
-        func key(_ item: FoundItem, _ name: String) -> String {
-            item.url.deletingLastPathComponent().path + "/" + name.precomposedStringWithCanonicalMapping.lowercased()
+        // A name another item in the batch is leaving is free to take: that
+        // is what renumbering (1→2, 2→3) and swapping two names need.
+        // An item that turns out blocked stays where it is and frees nothing,
+        // so the plan is worked out again without it until nothing changes.
+        var vacating = Set(proposals.filter { slotKey($0.item, $0.name) != slotKey($0.item, $0.item.name) }
+            .map { slotKey($0.item, $0.item.name) })
+        while true {
+            let steps = planOnce(proposals, numberClashes: numberClashes, occupant: occupant, vacating: vacating)
+            let staying = Set(steps.filter { !$0.isChange }.map { slotKey($0.item, $0.item.name) })
+            let stillVacating = vacating.subtracting(staying)
+            if stillVacating == vacating { return steps }
+            vacating = stillVacating
         }
+    }
 
+    /// Names are compared ignoring case and normalisation: on a standard Mac
+    /// volume `Pete.txt` and `pete.txt` are the same file.
+    static func slotKey(_ item: FoundItem, _ name: String) -> String {
+        item.url.deletingLastPathComponent().path + "/" + name.precomposedStringWithCanonicalMapping.lowercased()
+    }
+
+    private static func planOnce(_ proposals: [(item: FoundItem, name: String)], numberClashes: Bool,
+                                 occupant: (URL) -> FileFingerprint?, vacating: Set<String>) -> [RenameStep] {
+        let key = slotKey
         var claimed = Set<String>()
         var steps = [RenameStep?](repeating: nil, count: proposals.count)
 
@@ -49,6 +67,7 @@ public enum RenamePlanner {
             }
             func isTaken(_ name: String) -> Bool {
                 if claimed.contains(key(item, name)) { return true }
+                if vacating.contains(key(item, name)) { return false }
                 let found = occupant(item.url.deletingLastPathComponent().appendingPathComponent(name))
                 return found != nil && found != item.fileID
             }
@@ -97,6 +116,9 @@ public enum RenameError: LocalizedError, Sendable, Hashable {
     case tooLong
     case vanished
     case replaced
+    /// Parked under a temporary name to break a swap, and neither its new
+    /// name nor its old one could be taken back.
+    case stranded(String)
 
     public var errorDescription: String? {
         switch self {
@@ -107,6 +129,7 @@ public enum RenameError: LocalizedError, Sendable, Hashable {
         case .tooLong: return String(localized: "The new name is too long")
         case .vanished: return String(localized: "No longer there: moved or deleted since the search")
         case .replaced: return String(localized: "Something else is now in its place. Search again")
+        case .stranded(let name): return String(localized: "Could not finish the rename: left as “\(name)” in the same folder")
         }
     }
 }

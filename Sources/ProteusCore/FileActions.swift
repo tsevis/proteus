@@ -21,39 +21,34 @@ public enum FileActions {
         return ActionReport(succeeded: outcome.report.succeeded, failures: blocked + outcome.report.failures)
     }
 
-    /// Carries out the changing steps of a plan, deepest first, so renaming a
-    /// folder never invalidates the paths of selected items inside it. Every
-    /// check is made again against the disk as it is now.
+    /// Carries out the changing steps of a plan, one depth at a time and
+    /// deepest first, so renaming a folder never invalidates the paths of
+    /// selected items inside it. Within a depth, items that trade names (a
+    /// shift or a swap) are ordered by `MoveSet`. Every check is made again
+    /// against the disk as it is now.
     public static func apply(_ steps: [RenameStep]) -> ActionOutcome {
-        let ordered = steps.filter(\.isChange).sorted { $0.item.depth > $1.item.depth }
-        var succeeded = 0
-        var failures: [String] = []
-        var entries: [JournalEntry] = []
-        for step in ordered {
-            switch renameOne(step.item, to: step.newName) {
-            case .success(let destination):
-                succeeded += 1
-                if let fileID = step.item.fileID {
-                    entries.append(JournalEntry(original: step.item.url, current: destination, fileID: fileID))
-                }
-            case .failure(let error):
-                failures.append("\(step.item.name): \(error.localizedDescription)")
+        let changes = steps.filter(\.isChange)
+        let invalid = changes.compactMap { step in
+            RenamePlanner.validate(step.newName, replacing: step.item.name).map { "\(step.item.name): \($0.localizedDescription)" }
+        }
+        let moves = changes.enumerated()
+            .filter { RenamePlanner.validate($0.element.newName, replacing: $0.element.item.name) == nil }
+            .map { index, step in
+                PlannedMove(source: step.item.url,
+                            destination: step.item.url.deletingLastPathComponent().appendingPathComponent(step.newName),
+                            fileID: step.item.fileID, tag: index)
             }
+        let levels = Dictionary(grouping: moves) { $0.source.pathComponents.count }.sorted { $0.key > $1.key }
+        let results = levels.flatMap { MoveSet.perform($0.value) }
+        let entries = results.compactMap { result -> JournalEntry? in
+            guard result.error == nil, let fileID = result.move.fileID else { return nil }
+            return JournalEntry(original: result.move.origin, current: result.move.destination, fileID: fileID)
         }
-        return ActionOutcome(report: ActionReport(succeeded: succeeded, failures: failures),
+        let failures = invalid + results.compactMap { result in
+            result.error.map { "\(result.move.label): \($0.localizedDescription)" }
+        }
+        return ActionOutcome(report: ActionReport(succeeded: results.count { $0.error == nil }, failures: failures),
                              journal: Journal(kind: .rename, entries: entries))
-    }
-
-    private static func renameOne(_ item: FoundItem, to newName: String) -> Result<URL, Error> {
-        if let problem = RenamePlanner.validate(newName, replacing: item.name) { return .failure(problem) }
-        if let problem = checkUnchanged(item.url, expected: item.fileID) { return .failure(problem) }
-        let destination = item.url.deletingLastPathComponent().appendingPathComponent(newName)
-        do {
-            try move(item.url, to: destination, fileID: item.fileID)
-            return .success(destination)
-        } catch {
-            return .failure(error)
-        }
     }
 
     /// Moves without ever replacing anything. The volume may treat the new

@@ -46,3 +46,74 @@ import Testing
         #expect(box.exists("Pete one.txt") && box.exists("Pete two.txt"))
     }
 }
+
+/// Names a batch frees as it goes: renumbering 1→2, 2→3, or swapping two names.
+@Suite struct ShiftsAndSwaps {
+    let box: Sandbox
+    init() throws { box = try Sandbox() }
+
+    private func write(_ name: String) throws {
+        try Data(name.utf8).write(to: try box.make(name))
+    }
+
+    private func content(_ name: String) throws -> String {
+        try String(contentsOf: box.root.appendingPathComponent(name), encoding: .utf8)
+    }
+
+    private func plan(_ names: [String: String]) throws -> [RenameStep] {
+        let proposals = try box.scan("").map { (item: $0, name: names[$0.name] ?? $0.name) }
+        return RenamePlanner.plan(proposals, numberClashes: false)
+    }
+
+    private var leftovers: [String] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: box.root.path)) ?? []
+        return names.filter { $0.hasPrefix(".proteus") }
+    }
+
+    // Renumbering was refused: "2.txt already exists", though 2.txt was itself moving to 3.txt.
+    @Test func shiftsANumberedSequence() throws {
+        try write("1.txt")
+        try write("2.txt")
+        let steps = try plan(["1.txt": "2.txt", "2.txt": "3.txt"])
+        #expect(steps.allSatisfy { $0.problem == nil })
+        let outcome = FileActions.apply(steps)
+        #expect(outcome.report.failures.isEmpty)
+        #expect(try content("2.txt") == "1.txt" && content("3.txt") == "2.txt")
+        #expect(outcome.journal.undo().report.failures.isEmpty)
+        #expect(try content("1.txt") == "1.txt" && content("2.txt") == "2.txt")
+    }
+
+    // A cycle has no free name to start from; one item waits under a temporary name.
+    @Test func swapsTwoNamesAndUndoesTheSwap() throws {
+        try write("a.txt")
+        try write("b.txt")
+        let outcome = FileActions.apply(try plan(["a.txt": "b.txt", "b.txt": "a.txt"]))
+        #expect(outcome.report.succeeded == 2)
+        #expect(try content("a.txt") == "b.txt" && content("b.txt") == "a.txt")
+        #expect(outcome.journal.undo().report.succeeded == 2)
+        #expect(try content("a.txt") == "a.txt" && content("b.txt") == "b.txt")
+        #expect(leftovers.isEmpty)
+    }
+
+    // b.txt cannot move (c.txt is taken), so it never frees its name: a.txt
+    // must not be promised b.txt either.
+    @Test func aBlockedItemFreesNothing() throws {
+        try write("a.txt")
+        try write("b.txt")
+        try write("c.txt")
+        let steps = try plan(["a.txt": "b.txt", "b.txt": "c.txt"])
+        #expect(steps.first { $0.item.name == "b.txt" }?.problem != nil)
+        #expect(steps.first { $0.item.name == "a.txt" }?.problem == .alreadyExists("b.txt"))
+    }
+
+    // A hand-picked a.txt must follow its file to b.txt, not stay on the name.
+    @Test func followsPickedPathsThroughASwap() throws {
+        try write("a.txt")
+        try write("b.txt")
+        let outcome = FileActions.apply(try plan(["a.txt": "b.txt", "b.txt": "a.txt"]))
+        let a = box.root.appendingPathComponent("a.txt").path
+        let b = box.root.appendingPathComponent("b.txt").path
+        #expect(outcome.journal.relocate(a, undoing: false).hasSuffix("/b.txt"))
+        #expect(outcome.journal.relocate(b, undoing: false).hasSuffix("/a.txt"))
+    }
+}
