@@ -28,23 +28,26 @@ public struct Journal: Codable, Sendable {
     /// Nothing is moved if it has been touched since: an item that is no
     /// longer where the journal left it, or whose old name is now taken, is
     /// reported and left alone.
-    public func undo() -> ActionReport {
+    ///
+    /// The outcome's journal holds the entries that could not be put back, so
+    /// they can be tried again once whatever stood in the way is gone.
+    public func undo() -> ActionOutcome {
         var succeeded = 0
         var failures: [String] = []
+        var kept: [JournalEntry] = []
         for entry in entries.reversed() {
             let name = entry.current.lastPathComponent
-            if let problem = FileActions.checkUnchanged(entry.current, expected: entry.fileID) {
-                failures.append("\(name): \(problem.localizedDescription)")
-                continue
-            }
             do {
+                if let problem = FileActions.checkUnchanged(entry.current, expected: entry.fileID) { throw problem }
                 try FileActions.move(entry.current, to: entry.original, fileID: entry.fileID)
                 succeeded += 1
             } catch {
                 failures.append("\(name): \(error.localizedDescription)")
+                kept.append(entry)
             }
         }
-        return ActionReport(succeeded: succeeded, failures: failures)
+        return ActionOutcome(report: ActionReport(succeeded: succeeded, failures: failures),
+                             journal: Journal(kind: kind, date: date, entries: kept.reversed()))
     }
 
     public func save(to url: URL) throws {

@@ -16,13 +16,23 @@ extension SearchModel {
     func undoLast() async {
         guard canUndo, let journal = lastJournal else { return }
         isBusy = true
-        let report = await Task.detached { journal.undo() }.value
+        let outcome = await Task.detached { journal.undo() }.value
         isBusy = false
         var notes: [String] = []
-        lastJournal = nil
-        JournalStore.clear(onError: { notes.append($0) })
-        pickedPaths = pickedPaths.map { journal.relocate($0, undoing: true) }
-        removedPaths = Set(removedPaths.map { journal.relocate($0, undoing: true) })
+        // Whatever could not be put back stays undoable, to try again once the
+        // obstacle is gone; the rest of the record has been used up.
+        let remaining = outcome.journal
+        lastJournal = remaining.entries.isEmpty ? nil : remaining
+        if let remaining = lastJournal {
+            JournalStore.save(remaining, onError: { notes.append($0) })
+        } else {
+            JournalStore.clear(onError: { notes.append($0) })
+        }
+        let restored = Journal(kind: journal.kind, date: journal.date,
+                               entries: journal.entries.filter { !remaining.entries.contains($0) })
+        let report = outcome.report
+        pickedPaths = pickedPaths.map { restored.relocate($0, undoing: true) }
+        removedPaths = Set(removedPaths.map { restored.relocate($0, undoing: true) })
         await finish(String(localized: "Restored: \(report.succeeded)"), report, notes: notes)
     }
 

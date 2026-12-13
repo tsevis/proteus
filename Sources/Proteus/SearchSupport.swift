@@ -16,7 +16,7 @@ struct FilterInputs: Equatable {
     var scanFilters: ScanFilters {
         ScanFilters(
             extensions: ScanFilters.parseExtensions(extensions),
-            minBytes: Self.bytes(minMB), maxBytes: Self.bytes(maxMB),
+            minBytes: ScanFilters.bytes(megabytes: minMB), maxBytes: ScanFilters.bytes(megabytes: maxMB),
             modifiedAfter: useModifiedAfter ? Calendar.current.startOfDay(for: modifiedAfter) : nil,
             modifiedBefore: useModifiedBefore ? Self.endOfDay(modifiedBefore) : nil,
             tag: tag.trimmingCharacters(in: .whitespaces).isEmpty ? nil : tag.trimmingCharacters(in: .whitespaces)
@@ -26,12 +26,6 @@ struct FilterInputs: Equatable {
     var activeCount: Int {
         [!extensions.isEmpty, !minMB.isEmpty || !maxMB.isEmpty, useModifiedAfter || useModifiedBefore, !tag.isEmpty]
             .count { $0 }
-    }
-
-    static func bytes(_ megabytes: String) -> Int64? {
-        let text = megabytes.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)
-        guard let value = Double(text), value >= 0 else { return nil }
-        return Int64(value * 1_000_000)
     }
 
     static func endOfDay(_ date: Date) -> Date {

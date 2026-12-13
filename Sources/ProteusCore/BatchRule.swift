@@ -79,8 +79,7 @@ public enum BatchRenamer {
             case .currentName:
                 built += parts.stem
             case .sequenceNumber:
-                let start = Int(rule.text.trimmingCharacters(in: .whitespaces)) ?? 1
-                built += String(format: "%0\(max(1, min(rule.digits, 9)))d", start + position)
+                built += sequenceNumber(rule, position: position)
             case .sequenceLetter:
                 built += letters(for: position)
             case .date:
@@ -115,6 +114,15 @@ public enum BatchRenamer {
             counters[key] = position + 1
             return position
         }
+    }
+
+    /// The row's first number plus the position, zero-padded. A sum past
+    /// `Int.max` stays at `Int.max` instead of trapping.
+    static func sequenceNumber(_ rule: BatchRule, position: Int) -> String {
+        let start = Int(rule.text.trimmingCharacters(in: .whitespaces)) ?? 1
+        let (sum, overflow) = start.addingReportingOverflow(position)
+        let width = max(1, min(rule.digits, 9))
+        return String(format: "%0\(width)ld", overflow ? Int.max : sum)
     }
 
     /// `a`, `b`, … `z`, `aa`, `ab`…
