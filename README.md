@@ -132,7 +132,8 @@ swift test
 ./build_app.sh
 ```
 
-builds `Proteus.app` next to the script, ad-hoc signed.
+builds `Proteus.app` next to the script, ad-hoc signed. The version comes
+from the `VERSION` file; the build number is the number of commits.
 
 ```bash
 ./Scripts/sign-and-notarize.sh
