@@ -4,13 +4,33 @@ import ImageIO
 /// When a photo was taken, from its EXIF data.
 public enum PhotoDate {
     public static func read(_ url: URL) -> Date? {
+        read(url, formatter: makeFormatter())
+    }
+
+    /// The dates of every file that has one, keyed by item id. Stops with
+    /// `CancellationError` when its task is cancelled.
+    public static func dates(for items: [FoundItem]) throws -> [String: Date] {
+        let formatter = makeFormatter()
+        var found: [String: Date] = [:]
+        for item in items where !item.isDirectory {
+            try Task.checkCancellation()
+            if let date = read(item.url, formatter: formatter) { found[item.id] = date }
+        }
+        return found
+    }
+
+    static func makeFormatter() -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
+        return formatter
+    }
+
+    static func read(_ url: URL, formatter: DateFormatter) -> Date? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
               let stamp = exif[kCGImagePropertyExifDateTimeOriginal] as? String else { return nil }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
         return formatter.date(from: stamp)
     }
 }

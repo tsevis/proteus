@@ -151,3 +151,7 @@
 "Remove from List" = "Rimuovi dall’elenco";
 "Removed from the list: %lld (files unchanged)" = "Rimossi dall’elenco: %lld (i file non sono cambiati)";
 "Changes apply to the added items. Press Search to look in the folder as well." = "Le modifiche valgono per gli elementi aggiunti. Premi Cerca per cercare anche nella cartella.";
+"Stop" = "Interrompi";
+"Search stopped." = "Ricerca interrotta.";
+"Reading photo dates…" = "Lettura delle date di scatto…";
+"Stopped reading photo dates: items not read use their creation date." = "Lettura delle date di scatto interrotta: gli elementi non letti usano la data di creazione.";

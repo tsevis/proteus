@@ -34,6 +34,13 @@ struct FilterInputs: Equatable {
     }
 }
 
+/// Runs blocking work away from the main actor. Cancelling the caller cancels
+/// the work too, which a bare `Task.detached` would never see.
+func runDetached<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+    let task = Task.detached(priority: .userInitiated) { try work() }
+    return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
+}
+
 /// The last ten folders opened, newest first.
 enum RecentFolders {
     static let key = "recentFolders"
@@ -75,12 +82,13 @@ enum SpotlightSearch {
         let mine = ObjectIdentifier(query)
         for await note in finished where note.object.map({ ObjectIdentifier($0 as AnyObject) }) == mine { break }
         query.stop()
+        try Task.checkCancellation()
         let paths = (0..<query.resultCount).compactMap {
             (query.result(at: $0) as? NSMetadataItem)?.value(forAttribute: NSMetadataItemPathKey) as? String
         }
-        return await Task.detached {
+        return try await runDetached {
             FileScanner.filterIndexHits(paths, root: root, matcher: matcher, options: options)
-        }.value
+        }
     }
 }
 

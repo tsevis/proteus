@@ -140,7 +140,7 @@ rename planning, undo journal and scanning with no UI, and the **Proteus**
 SwiftUI app. The tests cover the core, on throwaway files in a temporary
 folder.
 
-Translations live in `tools/translations.py` and `tools/translations_v11.py`.
+Translations live in `tools/translations.py` and the `tools/translations_v*.py` files it imports.
 English is the source language; `python3 tools/translations.py` regenerates
 the `.strings` files. The app icon and splash art are drawn by
 `tools/make_artwork.swift`.

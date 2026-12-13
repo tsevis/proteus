@@ -69,6 +69,22 @@ public enum BatchRenamer {
     ///   - position: its place in the batch, from zero.
     ///   - taken: when the photo was taken, if a date row needs it.
     public static func name(for item: FoundItem, rules: [BatchRule], position: Int, taken: Date? = nil) -> String {
+        name(for: item, rules: rules, position: position, taken: taken, context: RuleContext(rules))
+    }
+
+    /// New names for a whole batch, in order. The date formatters and matchers
+    /// the rows need are built once for the batch, not once per item.
+    public static func names(for items: [FoundItem], rules: [BatchRule], restartPerFolder: Bool,
+                             taken: [String: Date]) -> [String] {
+        let context = RuleContext(rules)
+        let positions = positions(for: items, restartPerFolder: restartPerFolder)
+        return zip(items, positions).map { item, position in
+            name(for: item, rules: rules, position: position, taken: taken[item.id], context: context)
+        }
+    }
+
+    static func name(for item: FoundItem, rules: [BatchRule], position: Int, taken: Date?,
+                     context: RuleContext) -> String {
         let parts = NameParts(item.name, isDirectory: item.isDirectory)
         var built = ""
         var ext = parts.ext
@@ -83,12 +99,12 @@ public enum BatchRenamer {
             case .sequenceLetter:
                 built += letters(for: position)
             case .date:
-                built += formatted(date(for: item, source: rule.dateSource, taken: taken), format: rule.text)
+                built += context.formatted(date(for: item, source: rule.dateSource, taken: taken), rule: rule)
             case .folderName:
                 built += item.url.deletingLastPathComponent().lastPathComponent
             case .replace:
                 // A pass over the name built so far, as in Bridge.
-                if let matcher = try? NameMatcher(term: rule.text, caseSensitive: false, useRegex: false) {
+                if let matcher = context.matchers[rule.id] {
                     built = matcher.replacing(in: built, with: rule.replacement)
                 }
             case .transform:
@@ -144,11 +160,28 @@ public enum BatchRenamer {
         }
     }
 
-    static func formatted(_ date: Date?, format: String) -> String {
-        guard let date else { return "" }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = format.isEmpty ? "yyyy-MM-dd" : format
+}
+
+/// What the rows of one batch need, built once: a date formatter per date row
+/// and a matcher per find-and-replace row. Read-only once made.
+struct RuleContext {
+    let formatters: [UUID: DateFormatter]
+    let matchers: [UUID: NameMatcher]
+
+    init(_ rules: [BatchRule]) {
+        formatters = Dictionary(rules.filter { $0.kind == .date }.map { rule in
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.dateFormat = rule.text.isEmpty ? "yyyy-MM-dd" : rule.text
+            return (rule.id, formatter)
+        }, uniquingKeysWith: { first, _ in first })
+        matchers = Dictionary(rules.filter { $0.kind == .replace }.compactMap { rule in
+            (try? NameMatcher(term: rule.text, caseSensitive: false, useRegex: false)).map { (rule.id, $0) }
+        }, uniquingKeysWith: { first, _ in first })
+    }
+
+    func formatted(_ date: Date?, rule: BatchRule) -> String {
+        guard let date, let formatter = formatters[rule.id] else { return "" }
         return formatter.string(from: date)
     }
 }

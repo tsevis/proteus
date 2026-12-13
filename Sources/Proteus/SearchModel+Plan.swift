@@ -21,24 +21,28 @@ extension SearchModel {
         return parts.joined(separator: " · ")
     }
 
+    /// Works the plan out again once typing pauses, away from the main
+    /// thread. A newer change cancels an older one still in progress.
     func replan() {
-        guard let searched else { return setPlan([]) }
-        let selected = selectedItems
-        let proposals: [(item: FoundItem, name: String)]
-        switch mode {
-        case .findReplace:
-            proposals = selected.map {
-                (item: $0, name: searched.proposedName(for: $0, replacement: replacement,
-                                                       keepExtension: keepExtension, transform: transform))
-            }
-        case .batch:
-            let positions = BatchRenamer.positions(for: selected, restartPerFolder: restartNumbering)
-            proposals = zip(selected, positions).map { item, position in
-                (item: item, name: BatchRenamer.name(for: item, rules: rules, position: position,
-                                                     taken: takenDates[item.id]))
-            }
+        planTask?.cancel()
+        guard let searched else {
+            planTask = nil
+            isPlanning = false
+            return setPlan([])
         }
-        setPlan(RenamePlanner.plan(proposals, numberClashes: mode == .batch && numberClashes))
+        let inputs = PlanInputs(
+            mode: mode == .batch ? .batch : .findReplace, items: selectedItems, matcher: searched,
+            replacement: replacement, transform: transform, keepExtension: keepExtension, rules: rules,
+            numberClashes: numberClashes, restartNumbering: restartNumbering, takenDates: takenDates)
+        isPlanning = true
+        planTask = Task {
+            try? await Task.sleep(for: Self.replanDelay)
+            guard !Task.isCancelled,
+                  let steps = try? await runDetached({ try PlanBuilder.steps(for: inputs) }),
+                  !Task.isCancelled else { return }
+            setPlan(steps)
+            isPlanning = false
+        }
     }
 
     func rulesChanged() {
@@ -53,19 +57,27 @@ extension SearchModel {
         let missing = items.filter { !$0.isDirectory && !datesTried.contains($0.id) }
         guard needsDates, !missing.isEmpty, !isBusy else { return }
         let mine = generation
+        let shown = status
         // Busy while reading, so Rename cannot confirm a plan the dates are about to change.
         isBusy = true
-        Task {
-            defer { isBusy = false }
-            let found = await Task.detached {
-                Dictionary(uniqueKeysWithValues: missing.compactMap { item in
-                    PhotoDate.read(item.url).map { (item.id, $0) }
-                })
-            }.value
-            guard mine == generation else { return }
-            datesTried.formUnion(missing.map(\.id))
-            takenDates.merge(found) { $1 }
-            replan()
+        isReadingDates = true
+        status = String(localized: "Reading photo dates…")
+        datesTask = Task {
+            defer {
+                isBusy = false
+                isReadingDates = false
+            }
+            do {
+                let found = try await runDetached { try PhotoDate.dates(for: missing) }
+                guard mine == generation else { return }
+                datesTried.formUnion(missing.map(\.id))
+                takenDates.merge(found) { $1 }
+                status = shown
+                replan()
+            } catch {
+                guard mine == generation else { return }
+                status = String(localized: "Stopped reading photo dates: items not read use their creation date.")
+            }
         }
     }
 

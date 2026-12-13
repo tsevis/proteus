@@ -94,9 +94,19 @@ public enum FileActions {
     }
 
     /// Items inside another selected folder: they go to the Trash with it.
+    /// Looks each item's ancestors up in a set, so the cost grows with the
+    /// depth of the tree, not with the number of folders times items.
     public static func coveredByFolder(_ items: [FoundItem]) -> Set<String> {
-        let folderPaths = items.filter(\.isDirectory).map { $0.url.path + "/" }
-        return Set(items.filter { item in folderPaths.contains { item.url.path.hasPrefix($0) } }.map(\.id))
+        let folders = Set(items.filter(\.isDirectory).map(\.url.path))
+        func isCovered(_ item: FoundItem) -> Bool {
+            var parent = (item.url.path as NSString).deletingLastPathComponent
+            while parent.count > 1 {
+                if folders.contains(parent) { return true }
+                parent = (parent as NSString).deletingLastPathComponent
+            }
+            return false
+        }
+        return Set(items.filter(isCovered).map(\.id))
     }
 
     /// Moves items to the Trash (recoverable). Items inside another selected
