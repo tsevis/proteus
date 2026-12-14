@@ -7,6 +7,7 @@ Usage: python3 tools/translations.py
 import pathlib
 
 from translations_v11 import T as T_V11
+from translations_v13 import T as T_V13
 
 LANGS = ["el", "it", "de", "uk"]
 
@@ -102,6 +103,7 @@ T = {
 
 
 T.update(T_V11)
+T.update(T_V13)
 
 
 def escape(text: str) -> str:

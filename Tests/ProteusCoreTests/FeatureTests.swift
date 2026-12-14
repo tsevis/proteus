@@ -17,7 +17,7 @@ import Testing
         try box.make("Pete/sub/Pete notes.txt")
         let outcome = try renamePete(to: "Mayor")
         #expect(box.exists("Mayor/sub/Mayor notes.txt"))
-        let report = outcome.journal.undo()
+        let report = outcome.journal.undo().report
         #expect(report.failures.isEmpty)
         #expect(box.exists("Pete/sub/Pete notes.txt"))
     }
@@ -28,7 +28,7 @@ import Testing
         let outcome = try renamePete(to: "Mayor")
         let newcomer = try box.make("Pete.txt")
         try Data("newcomer".utf8).write(to: newcomer)
-        let report = outcome.journal.undo()
+        let report = outcome.journal.undo().report
         #expect(report.succeeded == 0)
         #expect(try String(contentsOf: newcomer, encoding: .utf8) == "newcomer")
         #expect(box.exists("Mayor.txt"))
@@ -39,7 +39,7 @@ import Testing
         let outcome = try renamePete(to: "Mayor")
         let file = box.root.appendingPathComponent("journal/last.json")
         try outcome.journal.save(to: file)
-        #expect(try Journal.load(from: file)?.undo().succeeded == 1)
+        #expect(try Journal.load(from: file)?.undo().report.succeeded == 1)
         #expect(box.exists("Pete.txt"))
     }
 }

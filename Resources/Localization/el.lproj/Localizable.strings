@@ -151,3 +151,8 @@
 "Remove from List" = "Αφαίρεση από τη λίστα";
 "Removed from the list: %lld (files unchanged)" = "Αφαιρέθηκαν από τη λίστα: %lld (τα αρχεία δεν άλλαξαν)";
 "Changes apply to the added items. Press Search to look in the folder as well." = "Οι αλλαγές εφαρμόζονται στα στοιχεία που πρόσθεσες. Πάτα Αναζήτηση για να ψάξεις και στον φάκελο.";
+"Stop" = "Διακοπή";
+"Search stopped." = "Η αναζήτηση διακόπηκε.";
+"Reading photo dates…" = "Ανάγνωση ημερομηνιών λήψης…";
+"Stopped reading photo dates: items not read use their creation date." = "Η ανάγνωση ημερομηνιών λήψης διακόπηκε: όσα δεν διαβάστηκαν παίρνουν την ημερομηνία δημιουργίας τους.";
+"Could not finish the rename: left as “%@” in the same folder" = "Η μετονομασία δεν ολοκληρώθηκε: παρέμεινε ως «%@» στον ίδιο φάκελο";

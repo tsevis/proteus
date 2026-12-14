@@ -16,7 +16,7 @@ struct FilterInputs: Equatable {
     var scanFilters: ScanFilters {
         ScanFilters(
             extensions: ScanFilters.parseExtensions(extensions),
-            minBytes: Self.bytes(minMB), maxBytes: Self.bytes(maxMB),
+            minBytes: ScanFilters.bytes(megabytes: minMB), maxBytes: ScanFilters.bytes(megabytes: maxMB),
             modifiedAfter: useModifiedAfter ? Calendar.current.startOfDay(for: modifiedAfter) : nil,
             modifiedBefore: useModifiedBefore ? Self.endOfDay(modifiedBefore) : nil,
             tag: tag.trimmingCharacters(in: .whitespaces).isEmpty ? nil : tag.trimmingCharacters(in: .whitespaces)
@@ -28,16 +28,17 @@ struct FilterInputs: Equatable {
             .count { $0 }
     }
 
-    static func bytes(_ megabytes: String) -> Int64? {
-        let text = megabytes.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)
-        guard let value = Double(text), value >= 0 else { return nil }
-        return Int64(value * 1_000_000)
-    }
-
     static func endOfDay(_ date: Date) -> Date {
         let start = Calendar.current.startOfDay(for: date)
         return Calendar.current.date(byAdding: DateComponents(day: 1, second: -1), to: start) ?? date
     }
+}
+
+/// Runs blocking work away from the main actor. Cancelling the caller cancels
+/// the work too, which a bare `Task.detached` would never see.
+func runDetached<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+    let task = Task.detached(priority: .userInitiated) { try work() }
+    return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
 }
 
 /// The last ten folders opened, newest first.
@@ -81,12 +82,13 @@ enum SpotlightSearch {
         let mine = ObjectIdentifier(query)
         for await note in finished where note.object.map({ ObjectIdentifier($0 as AnyObject) }) == mine { break }
         query.stop()
+        try Task.checkCancellation()
         let paths = (0..<query.resultCount).compactMap {
             (query.result(at: $0) as? NSMetadataItem)?.value(forAttribute: NSMetadataItemPathKey) as? String
         }
-        return await Task.detached {
+        return try await runDetached {
             FileScanner.filterIndexHits(paths, root: root, matcher: matcher, options: options)
-        }.value
+        }
     }
 }
 

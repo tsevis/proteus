@@ -151,3 +151,8 @@
 "Remove from List" = "Вилучити зі списку";
 "Removed from the list: %lld (files unchanged)" = "Вилучено зі списку: %lld (файли не змінено)";
 "Changes apply to the added items. Press Search to look in the folder as well." = "Зміни застосовуються до доданих елементів. Натисніть «Шукати», щоб шукати й у папці.";
+"Stop" = "Зупинити";
+"Search stopped." = "Пошук зупинено.";
+"Reading photo dates…" = "Читання дат зйомки…";
+"Stopped reading photo dates: items not read use their creation date." = "Читання дат зйомки зупинено: для непрочитаних елементів використано дату створення.";
+"Could not finish the rename: left as “%@” in the same folder" = "Не вдалося завершити перейменування: залишено як «%@» у тій самій папці";

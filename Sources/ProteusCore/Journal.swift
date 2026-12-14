@@ -28,23 +28,41 @@ public struct Journal: Codable, Sendable {
     /// Nothing is moved if it has been touched since: an item that is no
     /// longer where the journal left it, or whose old name is now taken, is
     /// reported and left alone.
-    public func undo() -> ActionReport {
-        var succeeded = 0
-        var failures: [String] = []
-        for entry in entries.reversed() {
-            let name = entry.current.lastPathComponent
-            if let problem = FileActions.checkUnchanged(entry.current, expected: entry.fileID) {
-                failures.append("\(name): \(problem.localizedDescription)")
-                continue
-            }
-            do {
-                try FileActions.move(entry.current, to: entry.original, fileID: entry.fileID)
-                succeeded += 1
-            } catch {
-                failures.append("\(name): \(error.localizedDescription)")
+    ///
+    /// The outcome's journal holds the entries that could not be put back, so
+    /// they can be tried again once whatever stood in the way is gone.
+    ///
+    /// Entries at the same depth are put back together by `MoveSet`, so a
+    /// shift or a swap is undone as safely as it was done.
+    public func undo() -> ActionOutcome {
+        let moves = entries.enumerated().reversed().map { index, entry in
+            PlannedMove(source: entry.current, destination: entry.original, fileID: entry.fileID, tag: index)
+        }
+        let results = Self.levels(moves).flatMap(MoveSet.perform)
+        let failed = results.filter { $0.error != nil }
+        // An entry not put back stays, at wherever its item now is (a
+        // temporary name, if it was stranded half-way through a swap).
+        let stillThere = Dictionary(failed.map { ($0.move.tag, $0.location) }, uniquingKeysWith: { first, _ in first })
+        let kept = entries.enumerated().compactMap { index, entry -> JournalEntry? in
+            guard let location = stillThere[index] else { return nil }
+            return JournalEntry(original: entry.original, current: location ?? entry.current, fileID: entry.fileID)
+        }
+        let failures = failed.compactMap { result in result.error.map { "\(result.move.label): \($0.localizedDescription)" } }
+        return ActionOutcome(report: ActionReport(succeeded: results.count - failed.count, failures: failures),
+                             journal: Journal(kind: kind, date: date, entries: kept))
+    }
+
+    /// Splits moves into runs of equal depth (of where each item goes back
+    /// to), keeping their order: shallowest first when undoing a rename.
+    private static func levels(_ moves: [PlannedMove]) -> [[PlannedMove]] {
+        moves.reduce(into: [[PlannedMove]]()) { runs, move in
+            let depth = move.destination.pathComponents.count
+            if let last = runs.last?.last, last.destination.pathComponents.count == depth {
+                runs[runs.count - 1].append(move)
+            } else {
+                runs.append([move])
             }
         }
-        return ActionReport(succeeded: succeeded, failures: failures)
     }
 
     public func save(to url: URL) throws {
@@ -69,15 +87,38 @@ extension Journal {
             let aliased = ["/private/var/", "/private/tmp/", "/private/etc/"].contains { path.hasPrefix($0) }
             return aliased ? String(path.dropFirst("/private".count)) : path
         }
-        // Forward, moves are replayed in the order they happened (deepest
-        // first); undoing, in reverse, which is the order Undo used.
-        let moves = undoing
-            ? entries.reversed().map { (from: clean($0.current), to: clean($0.original)) }
-            : entries.map { (from: clean($0.original), to: clean($0.current)) }
-        return moves.reduce(clean(URL(fileURLWithPath: path))) { current, move in
-            if current == move.from { return move.to }
-            if current.hasPrefix(move.from + "/") { return move.to + current.dropFirst(move.from.count) }
-            return current
+        // Every entry is recorded with the folders above it under their old
+        // names (they are renamed later, being shallower), so entries are
+        // looked up by the path in old names. The path is read one component
+        // at a time, keeping it both in old names and in current names.
+        let moves = Dictionary(entries.map { entry in
+            (key: clean(undoing ? entry.current : entry.original),
+             value: (to: clean(undoing ? entry.original : entry.current), inPlace: entry.isInPlace))
+        }.map { ($0.key, $0.value) }, uniquingKeysWith: { first, _ in first })
+        var old = ""
+        var now = ""
+        for component in URL(fileURLWithPath: clean(URL(fileURLWithPath: path))).pathComponents.dropFirst() {
+            let move = moves[old + "/" + component]
+            let base = undoing ? old : now
+            let target = move.map { $0.inPlace ? base + "/" + ($0.to as NSString).lastPathComponent : $0.to }
+                ?? base + "/" + component
+            if undoing {
+                now += "/" + component
+                old = target
+            } else {
+                old += "/" + component
+                now = target
+            }
         }
+        let result = undoing ? old : now
+        return result.isEmpty ? "/" : result
+    }
+}
+
+extension JournalEntry {
+    /// A rename stays in its folder; a move to the Trash does not.
+    var isInPlace: Bool {
+        original.deletingLastPathComponent().standardizedFileURL.path
+            == current.deletingLastPathComponent().standardizedFileURL.path
     }
 }

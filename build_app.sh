@@ -3,6 +3,12 @@
 set -euo pipefail
 cd "${0:A:h}"
 
+# The version is kept in VERSION; the build number is the commit count, so
+# it rises with every commit and is never edited by hand.
+VERSION=$(<VERSION)
+[[ "$VERSION" =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]] || { echo "error: VERSION must read like 1.2.3" >&2; exit 1; }
+BUILD=$(git rev-list --count HEAD)
+
 swift build -c release
 APP="Proteus.app"
 rm -rf "$APP"
@@ -11,7 +17,7 @@ cp .build/release/Proteus "$APP/Contents/MacOS/"
 mkdir -p "$APP/Contents/Resources"
 cp Resources/AppIcon.icns Resources/TVDLogo.pdf Resources/SplashArt.jpg "$APP/Contents/Resources/"
 cp -R Resources/Localization/*.lproj "$APP/Contents/Resources/"
-cat > "$APP/Contents/Info.plist" <<'PLIST'
+cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -23,9 +29,9 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIdentifier</key><string>com.tsevis.proteus</string>
     <key>CFBundleExecutable</key><string>Proteus</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.2.2</string>
+    <key>CFBundleShortVersionString</key><string>$VERSION</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
-    <key>CFBundleVersion</key><string>5</string>
+    <key>CFBundleVersion</key><string>$BUILD</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>CFBundleDocumentTypes</key>
@@ -47,4 +53,4 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 codesign --force --sign - "$APP"
-echo "Built $PWD/$APP"
+echo "Built $PWD/$APP ($VERSION, build $BUILD)"

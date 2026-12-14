@@ -77,7 +77,8 @@ starts the sequence again in every folder.
   items, **Match case**, or open **Filters** to keep only certain extensions
   (`jpg, psd, ai`), a size range, a modified-date range or a Finder tag.
   **Spotlight (fast)** searches the Spotlight index instead of walking the
-  folder: much faster on a big tree, but only as complete as the index.
+  folder: much faster on a big tree, but only as complete as the index. **Stop** (or Esc) ends a search, or the reading of
+  photo dates for a Date row, still in progress.
 - **Take things out.** Uncheck a row to leave it alone, or right-click ▸
   **Remove from List** (or press Delete) to drop it from the list. Neither
   touches the file.
@@ -111,6 +112,10 @@ Proteus changes file names, so it is built to refuse rather than guess.
   `.git` and the system's hidden folders.
 - **Folders and their contents rename together.** Items are renamed deepest
   first, so renaming a folder never breaks the paths of the items inside it.
+- **Names can trade places.** Renumbering (`1` to `2`, `2` to `3`) or swapping
+  two names works: an item may take a name another item in the batch is
+  leaving, and a swap waits briefly under a temporary name. Undo reverses it
+  the same way.
 - **Greek names written on other systems** (decomposed Unicode) are matched
   like any others.
 - **Nothing leaves this Mac.** No network access, no analytics.
@@ -127,7 +132,8 @@ swift test
 ./build_app.sh
 ```
 
-builds `Proteus.app` next to the script, ad-hoc signed.
+builds `Proteus.app` next to the script, ad-hoc signed. The version comes
+from the `VERSION` file; the build number is the number of commits.
 
 ```bash
 ./Scripts/sign-and-notarize.sh
@@ -140,7 +146,7 @@ rename planning, undo journal and scanning with no UI, and the **Proteus**
 SwiftUI app. The tests cover the core, on throwaway files in a temporary
 folder.
 
-Translations live in `tools/translations.py` and `tools/translations_v11.py`.
+Translations live in `tools/translations.py` and the `tools/translations_v*.py` files it imports.
 English is the source language; `python3 tools/translations.py` regenerates
 the `.strings` files. The app icon and splash art are drawn by
 `tools/make_artwork.swift`.

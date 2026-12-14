@@ -29,7 +29,7 @@ struct ActionBar: View {
                 Button("Remove Finder Tag…") { tagMode = .remove }
                 Divider()
                 Button("Export List as CSV…") { model.exportCSV() }
-                    .disabled(model.items.isEmpty)
+                    .disabled(model.items.isEmpty || model.isPlanning)
                 Button("Clear List") { model.clearList() }
                     .disabled(model.items.isEmpty && !model.hasPicked)
             }

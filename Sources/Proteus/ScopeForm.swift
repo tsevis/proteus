@@ -22,10 +22,15 @@ struct ScopeForm: View {
             }
             HStack {
                 TextField("Name contains… (empty lists everything)", text: $model.term)
-                    .onSubmit { Task { await model.search() } }
-                Button("Search") { Task { await model.search() } }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!model.canSearch)
+                    .onSubmit { model.startSearch() }
+                if model.canStop {
+                    Button("Stop") { model.stop() }
+                        .keyboardShortcut(.cancelAction)
+                } else {
+                    Button("Search") { model.startSearch() }
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(!model.canSearch)
+                }
             }
             HStack(spacing: 16) {
                 Toggle("Files", isOn: $model.includeFiles)

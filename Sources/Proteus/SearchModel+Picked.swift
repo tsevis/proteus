@@ -76,7 +76,9 @@ extension SearchModel {
     /// After an action: search the folder again, or just reload the hand-picked list.
     func refresh() async {
         if folder != nil {
-            await search()
+            // Through the stored task, so Stop reaches this search too.
+            startSearch()
+            await searchTask?.value
             return
         }
         searched = nil

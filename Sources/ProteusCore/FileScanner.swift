@@ -59,10 +59,16 @@ public enum FileScanner {
     /// hidden files are shown.
     static let protectedFolders: Set<String> = [".git", ".Trash", ".Trashes", ".Spotlight-V100", ".fseventsd"]
 
-    static let keys: [URLResourceKey] = [
+    static let baseKeys: [URLResourceKey] = [
         .isDirectoryKey, .isPackageKey, .fileIdentifierKey, .creationDateKey,
-        .contentModificationDateKey, .fileSizeKey, .tagNamesKey, .isHiddenKey,
+        .contentModificationDateKey, .fileSizeKey, .isHiddenKey,
     ]
+
+    /// Finder tags live in an extended attribute, which makes the walk several
+    /// times slower; they are read only when a tag filter needs them.
+    static func keys(for options: ScanOptions) -> [URLResourceKey] {
+        options.filters.tag == nil ? baseKeys : baseKeys + [.tagNamesKey]
+    }
 
     /// Walks `root` recursively and returns every item whose name matches.
     /// Packages (apps, Photos and Final Cut libraries…) are listed as single
@@ -72,6 +78,7 @@ public enum FileScanner {
         var enumOptions: FileManager.DirectoryEnumerationOptions = [.skipsPackageDescendants]
         if !options.includeHidden { enumOptions.insert(.skipsHiddenFiles) }
 
+        let keys = keys(for: options)
         guard let enumerator = FileManager.default.enumerator(
             at: root, includingPropertiesForKeys: keys, options: enumOptions
         ) else {
@@ -162,7 +169,7 @@ public enum FileScanner {
     }
 
     static func inspect(_ url: URL, rootDepth: Int, matcher: NameMatcher, options: ScanOptions) -> FoundItem? {
-        let values = try? url.resourceValues(forKeys: Set(keys))
+        let values = try? url.resourceValues(forKeys: Set(keys(for: options)))
         let isDir = (values?.isDirectory ?? false) && !(values?.isPackage ?? false)
         if !options.includeHidden, values?.isHidden == true { return nil }
         guard isDir ? options.includeFolders : options.includeFiles else { return nil }
@@ -179,8 +186,11 @@ public enum FileScanner {
         return options.filters.accepts(item) ? item : nil
     }
 
+    /// In Finder's order. Each path is built once, not at every comparison.
     static func sorted(_ items: [FoundItem]) -> [FoundItem] {
-        items.sorted { $0.url.path.localizedStandardCompare($1.url.path) == .orderedAscending }
+        items.map { (path: $0.url.path, item: $0) }
+            .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+            .map(\.item)
     }
 
     /// The current identity of whatever is at `url`, or nil if nothing is.

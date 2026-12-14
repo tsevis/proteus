@@ -34,6 +34,11 @@ final class SearchModel: ObservableObject {
     @Published var status = String(localized: "Choose a folder and type what you are looking for.")
     @Published var failures: [String] = []
     @Published var isBusy = false
+    @Published private(set) var isSearching = false
+    @Published var isReadingDates = false
+    /// True from an input change until the plan for it is on screen. Rename
+    /// waits for it, so it always carries out the plan the table shows.
+    @Published var isPlanning = false
     @Published private(set) var plan: [RenameStep] = []
     @Published var lastJournal: Journal?
     @Published private(set) var recentFolders: [URL] = RecentFolders.load()
@@ -53,6 +58,11 @@ final class SearchModel: ObservableObject {
     /// Bumped by every search and every discard, so a slow scan that finishes
     /// after the inputs changed cannot put stale results on screen.
     private(set) var generation = 0
+    private(set) var searchTask: Task<Void, Never>?
+    var datesTask: Task<Void, Never>?
+    var planTask: Task<Void, Never>?
+    /// How long typing must pause before the plan is worked out again.
+    static let replanDelay: Duration = .milliseconds(150)
 
     init() {
         lastJournal = JournalStore.load(onError: { [weak self] in self?.status = $0 })
@@ -60,7 +70,8 @@ final class SearchModel: ObservableObject {
 
     var selectedItems: [FoundItem] { items.filter { selection.contains($0.id) } }
     var canSearch: Bool { folder != nil && !isBusy }
-    var canAct: Bool { searched != nil && !selection.isEmpty && !isBusy }
+    var canAct: Bool { searched != nil && !selection.isEmpty && !isBusy && !isPlanning }
+    var canStop: Bool { isSearching || isReadingDates }
     /// An empty search lists everything, which is fine to rename but far too
     /// broad to throw away in one click.
     var canTrash: Bool { canAct && !(searched?.matchesEverything ?? true) }
@@ -101,6 +112,25 @@ final class SearchModel: ObservableObject {
     func selectAll() { selection = Set(items.map(\.id)) }
     func selectNone() { selection = [] }
 
+    /// Starts a search. A search or a reading of photo dates still running is
+    /// stopped first, and the new one waits until it has.
+    func startSearch() {
+        guard folder != nil else { return }
+        let previous = (search: searchTask, dates: datesTask)
+        stop()
+        searchTask = Task {
+            await previous.search?.value
+            await previous.dates?.value
+            await search()
+        }
+    }
+
+    /// Stops a search, or a reading of photo dates, in progress.
+    func stop() {
+        searchTask?.cancel()
+        datesTask?.cancel()
+    }
+
     func search() async {
         guard canSearch, let folder else { return }
         let matcher: NameMatcher
@@ -115,12 +145,16 @@ final class SearchModel: ObservableObject {
         generation += 1
         let mine = generation
         isBusy = true
+        isSearching = true
         status = String(localized: "Searching…")
-        defer { isBusy = false }
+        defer {
+            isBusy = false
+            isSearching = false
+        }
         do {
             let found = useSpotlight
                 ? try await SpotlightSearch.run(root: folder, matcher: matcher, options: options)
-                : try await Task.detached { try FileScanner.scan(root: folder, matcher: matcher, options: options) }.value
+                : try await runDetached { try FileScanner.scan(root: folder, matcher: matcher, options: options) }
             guard mine == generation else { return }
             searched = matcher
             items = found.filter { !removedPaths.contains($0.id) }
@@ -135,7 +169,11 @@ final class SearchModel: ObservableObject {
                 status += " " + String(localized: "(Spotlight may not have indexed this folder.)")
             }
             isBusy = false
+            isSearching = false
             loadTakenDatesIfNeeded()
+        } catch is CancellationError {
+            guard mine == generation else { return }
+            status = String(localized: "Search stopped.")
         } catch {
             guard mine == generation else { return }
             status = String(localized: "Search error: \(error.localizedDescription)")
@@ -144,6 +182,7 @@ final class SearchModel: ObservableObject {
 
     private func discardResults() {
         generation += 1
+        stop()
         guard searched != nil || !items.isEmpty else { return }
         searched = nil
         items = []

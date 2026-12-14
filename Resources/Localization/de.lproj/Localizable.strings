@@ -151,3 +151,8 @@
 "Remove from List" = "Aus der Liste entfernen";
 "Removed from the list: %lld (files unchanged)" = "Aus der Liste entfernt: %lld (die Dateien bleiben unverändert)";
 "Changes apply to the added items. Press Search to look in the folder as well." = "Die Änderungen gelten für die hinzugefügten Objekte. Klicke auf Suchen, um auch im Ordner zu suchen.";
+"Stop" = "Stoppen";
+"Search stopped." = "Suche gestoppt.";
+"Reading photo dates…" = "Aufnahmedaten werden gelesen …";
+"Stopped reading photo dates: items not read use their creation date." = "Lesen der Aufnahmedaten gestoppt: Nicht gelesene Objekte verwenden ihr Erstellungsdatum.";
+"Could not finish the rename: left as “%@” in the same folder" = "Umbenennen nicht abgeschlossen: liegt als „%@“ im selben Ordner";
