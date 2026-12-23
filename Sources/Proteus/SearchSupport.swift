@@ -72,8 +72,7 @@ enum SpotlightSearch {
         let query = NSMetadataQuery()
         query.searchScopes = [root]
         // The index narrows by a plain substring; the matcher then decides.
-        query.predicate = matcher.indexTerm.map { NSPredicate(format: "%K CONTAINS[cd] %@", NSMetadataItemFSNameKey, $0) }
-            ?? NSPredicate(format: "%K LIKE %@", NSMetadataItemFSNameKey, "*")
+        query.predicate = matcher.indexPredicate
         let finished = NotificationCenter.default.notifications(named: .NSMetadataQueryDidFinishGathering)
         guard query.start() else {
             throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: String(localized: "Spotlight is not available.")])
