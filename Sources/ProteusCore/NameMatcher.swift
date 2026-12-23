@@ -47,7 +47,7 @@ public struct NameMatcher: Sendable {
     }
 
     /// Returns the name with every occurrence of the term replaced. With an
-    /// empty replacement, no double space is left where the term was.
+    /// empty replacement, no doubled space, dash or underscore is left there.
     /// In regex mode the replacement may use $1, $2… for captured groups.
     /// Zero-length regex matches (`x*`, `^`, `\b`) are ignored, so a pattern
     /// can never select or rewrite a name it does not visibly contain.
@@ -59,22 +59,31 @@ public struct NameMatcher: Sendable {
         let result = NSMutableString(string: source)
         // From the end, so earlier ranges stay valid.
         for edit in edits.reversed() {
-            let range = replacement.isEmpty ? Self.withDoubledSpace(edit.range, in: result) : edit.range
+            let range = replacement.isEmpty ? Self.withDoubledSeparator(edit.range, in: result) : edit.range
             result.replaceCharacters(in: range, with: edit.text)
         }
         return Self.diskForm(result as String)
     }
 
-    /// A word deleted from between two spaces takes the one after it along,
-    /// so the words around it stay one space apart.
-    private static func withDoubledSpace(_ range: NSRange, in text: NSString) -> NSRange {
-        func isSpace(_ index: Int) -> Bool {
-            UnicodeScalar(text.character(at: index)).map(CharacterSet.whitespaces.contains) ?? false
-        }
-        guard range.location > 0, isSpace(range.location - 1) else { return range }
-        var end = NSMaxRange(range)
-        while end < text.length, isSpace(end) { end += 1 }
-        return NSRange(location: range.location, length: end - range.location)
+    /// A word deleted from between two separators takes the one after it along,
+    /// so the words around it stay one space, dash or underscore apart.
+    private static func withDoubledSeparator(_ range: NSRange, in text: NSString) -> NSRange {
+        let before = Array(text.substring(to: range.location).unicodeScalars.reversed().prefix(while: isSeparator).map(plain).reversed())
+        let after = Array(text.substring(from: NSMaxRange(range)).unicodeScalars.prefix(while: isSeparator).map(plain))
+        guard let last = before.last, last == after.first else { return range }
+        // " - " on both sides goes whole; otherwise only what repeats `last`.
+        let extra = before == after ? after.count : after.prefix { $0 == last }.count
+        // Every separator is one UTF-16 unit.
+        return NSRange(location: range.location, length: range.length + extra)
+    }
+
+    private static func isSeparator(_ scalar: UnicodeScalar) -> Bool {
+        plain(scalar) == " " || ["-", "_", "–", "—"].contains(scalar)
+    }
+
+    /// Every kind of space as a plain one.
+    private static func plain(_ scalar: UnicodeScalar) -> UnicodeScalar {
+        CharacterSet.whitespaces.contains(scalar) ? " " : scalar
     }
 
     /// The form of `name` the table shows, and that `ranges` refers to.
