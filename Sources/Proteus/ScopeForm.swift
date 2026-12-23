@@ -83,10 +83,16 @@ private struct FilterForm: View {
 
     var body: some View {
         Form {
-            TextField("Extensions", text: $filters.extensions, prompt: Text(verbatim: "jpg, psd, ai"))
-            HStack {
-                TextField("Size from (MB)", text: $filters.minMB)
-                TextField("to (MB)", text: $filters.maxMB)
+            LabeledContent("Extensions") {
+                TextField("Extensions", text: $filters.extensions, prompt: Text(verbatim: "jpg, psd, ai"))
+                    .labelsHidden().frame(width: 230)
+            }
+            LabeledContent("Size from (MB)") {
+                HStack {
+                    TextField("Size from (MB)", text: $filters.minMB).labelsHidden().frame(width: 70)
+                    Text("to (MB)")
+                    TextField("to (MB)", text: $filters.maxMB).labelsHidden().frame(width: 70)
+                }
             }
             HStack {
                 Toggle("Modified after", isOn: $filters.useModifiedAfter)
@@ -98,12 +104,17 @@ private struct FilterForm: View {
                 DatePicker("", selection: $filters.modifiedBefore, displayedComponents: .date)
                     .labelsHidden().disabled(!filters.useModifiedBefore)
             }
-            TextField("Finder tag", text: $filters.tag, prompt: Text("e.g. Red"))
+            LabeledContent("Finder tag") {
+                TextField("Finder tag", text: $filters.tag, prompt: Text("e.g. Red"))
+                    .labelsHidden().frame(width: 230)
+            }
             Text("Extension and size filters list files only.")
                 .font(.caption).foregroundStyle(.secondary)
             Button("Clear filters") { filters = FilterInputs() }
         }
         .padding(14)
-        .frame(width: 340)
+        // As wide as the language needs: a set width cut the labels off. The
+        // text fields keep a set width, or the form would grow while typing.
+        .fixedSize()
     }
 }
