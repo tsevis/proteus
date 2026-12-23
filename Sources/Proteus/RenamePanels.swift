@@ -62,7 +62,7 @@ private struct RuleRow: View {
                 ForEach(BatchRule.Kind.allCases, id: \.self) { Text(verbatim: $0.title).tag($0) }
             }
             .labelsHidden()
-            .frame(width: 170)
+            .fixedSize()
             .onChange(of: rule.kind) { _, kind in rule = BatchRule.starter(kind).with(id: rule.id) }
             fields
             Spacer(minLength: 0)
@@ -86,7 +86,7 @@ private struct RuleRow: View {
             Picker("", selection: $rule.dateSource) {
                 ForEach(BatchRule.DateSource.allCases, id: \.self) { Text(verbatim: $0.title).tag($0) }
             }
-            .labelsHidden().frame(width: 140)
+            .labelsHidden().fixedSize()
             TextField("Format", text: $rule.text, prompt: Text(verbatim: "yyyy-MM-dd")).frame(width: 160)
         case .replace:
             TextField("Find", text: $rule.text)
