@@ -249,6 +249,9 @@ import Testing
         ("Αρχείο 1.txt", "", "1.txt"), ("1 Αρχείο.txt", "", "1.txt"), ("Αρχείο\u{00A0}1.txt", "", "1.txt"),
         // Between two words one space stays, not two.
         ("Α Αρχείο Β.txt", "", "Α Β.txt"), ("Α Αρχείο αρχείο Β.txt", "", "Α Β.txt"), ("Α Αρχείο\u{00A0}Β.txt", "", "Α Β.txt"),
+        // The same for dashes and underscores, with spaces around them or not.
+        ("Α_Αρχείο_Β.txt", "", "Α_Β.txt"), ("Α-Αρχείο-Αρχείο-Β.txt", "", "Α-Β.txt"), ("Α – Αρχείο – Β.txt", "", "Α – Β.txt"),
+        ("Α - Αρχείο Β.txt", "", "Α - Β.txt"), ("Α_Αρχείο-Β.txt", "", "Α_-Β.txt"), ("Α__Β_Αρχείο_Γ.txt", "", "Α__Β_Γ.txt"),
         // Double spaces elsewhere are not this deletion's to change.
         ("Α  Β Αρχείο Γ.txt", "", "Α  Β Γ.txt"), ("Α-Αρχείο Β.txt", "", "Α- Β.txt"),
         // Spaces the name already had at that end, or that were typed, stay.
