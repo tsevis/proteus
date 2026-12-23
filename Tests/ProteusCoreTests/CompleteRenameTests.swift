@@ -241,3 +241,19 @@ import Testing
         #expect(throws: (any Error).self) { try NameMatcher(term: "(", caseSensitive: false, useRegex: true) }
     }
 }
+
+@Suite struct LeftoverSpace {
+    // Deleting a word at either end of a name left behind the space that had
+    // set it apart: "Αρχείο 1.txt" became " 1.txt", which looks right in a list.
+    @Test(arguments: [
+        ("Αρχείο 1.txt", "", "1.txt"), ("1 Αρχείο.txt", "", "1.txt"), ("Αρχείο\u{00A0}1.txt", "", "1.txt"),
+        // Spaces the name already had at that end, or that were typed, stay.
+        (" 1 Αρχείο.txt", "", " 1.txt"), ("Αρχείο 1.txt", " x", " x 1.txt"),
+    ], [true, false])
+    func deletingAWordTakesItsSpaceAlong(_ row: (name: String, replacement: String, expected: String), keepExtension: Bool) throws {
+        let matcher = try NameMatcher(term: "Αρχείο", caseSensitive: false, useRegex: false)
+        let item = FoundItem(url: URL(fileURLWithPath: "/x/" + row.name), isDirectory: false, depth: 2, fileID: nil)
+        #expect(matcher.proposedName(for: item, replacement: row.replacement, keepExtension: keepExtension,
+                                     transform: .none) == row.expected)
+    }
+}
