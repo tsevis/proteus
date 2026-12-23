@@ -254,6 +254,7 @@ import Testing
         ("Α - Αρχείο Β.txt", "", "Α - Β.txt"), ("Α_Αρχείο-Β.txt", "", "Α_-Β.txt"), ("Α__Β_Αρχείο_Γ.txt", "", "Α__Β_Γ.txt"),
         // Nor does one stay at an end the word was cut from, unless it was there.
         ("Αρχείο_1.txt", "", "1.txt"), ("1 – Αρχείο.txt", "", "1.txt"), ("Αρχείο-1-Αρχείο.txt", "", "1.txt"),
+        ("Α—Αρχείο—Β.txt", "", "Α—Β.txt"), ("Αρχείο — 1.txt", "", "1.txt"),
         ("_1-Αρχείο.txt", "", "_1.txt"), ("Αρχείο 1_.txt", "", "1_.txt"),
         // Double spaces elsewhere are not this deletion's to change.
         ("Α  Β Αρχείο Γ.txt", "", "Α  Β Γ.txt"), ("Α-Αρχείο Β.txt", "", "Α- Β.txt"),
@@ -265,5 +266,14 @@ import Testing
         let item = FoundItem(url: URL(fileURLWithPath: "/x/" + row.name), isDirectory: false, depth: 2, fileID: nil)
         #expect(matcher.proposedName(for: item, replacement: row.replacement, keepExtension: keepExtension,
                                      transform: .none) == row.expected)
+    }
+
+    // A batch builds the name row by row, so the dash left at an end is often
+    // there to join what the next row adds: only the doubled one goes.
+    @Test(arguments: [("1_Αρχείο.txt", "1_x.txt"), ("Α-Αρχείο-Β.txt", "Α-Βx.txt")])
+    func aBatchKeepsTheDashForTheNextRow(name: String, expected: String) {
+        let item = FoundItem(url: URL(fileURLWithPath: "/x/" + name), isDirectory: false, depth: 2, fileID: nil)
+        let rules = [BatchRule(kind: .currentName), BatchRule(kind: .replace, text: "Αρχείο"), BatchRule(kind: .text, text: "x")]
+        #expect(BatchRenamer.name(for: item, rules: rules, position: 0) == expected)
     }
 }
