@@ -206,3 +206,27 @@ import Testing
         #expect(steps.first?.problem == .alreadyExists("b.txt"))
     }
 }
+
+@Suite struct SpotlightQueries {
+    @MainActor private func count(_ matcher: NameMatcher) async -> Int {
+        let query = NSMetadataQuery()
+        query.searchScopes = [URL(fileURLWithPath: "/System/Applications")]
+        query.predicate = matcher.indexPredicate
+        let finished = NotificationCenter.default.notifications(named: .NSMetadataQueryDidFinishGathering)
+        guard query.start() else { return 0 }
+        let mine = ObjectIdentifier(query)
+        for await note in finished where note.object.map({ ObjectIdentifier($0 as AnyObject) }) == mine { break }
+        query.stop()
+        return query.resultCount
+    }
+
+    // The index answers a bare "*" with nothing, so an empty search and every
+    // regex found no items at all. Asks the real index: it cannot find fewer
+    // items without a term than with one.
+    @Test(.timeLimit(.minutes(1)), arguments: [("", false), ("a.+p", true)])
+    func aSearchWithoutAPlainTermAsksForEverything(term: String, isRegex: Bool) async throws {
+        let wide = await count(try NameMatcher(term: term, caseSensitive: false, useRegex: isRegex))
+        let narrow = await count(try NameMatcher(term: "app", caseSensitive: false, useRegex: false))
+        #expect(wide >= narrow)
+    }
+}

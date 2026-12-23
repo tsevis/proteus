@@ -172,6 +172,13 @@ extension NameMatcher {
         return pieces.max(by: { $0.count < $1.count }).map(String.init)
     }
 
+    /// What to ask the Spotlight index: names with `indexTerm`, or every item.
+    /// Not `LIKE "*"` for the latter: the index answers that with nothing.
+    public var indexPredicate: NSPredicate {
+        indexTerm.map { NSPredicate(format: "%K CONTAINS[cd] %@", NSMetadataItemFSNameKey, $0) }
+            ?? NSPredicate(format: "%K != %@", NSMetadataItemFSNameKey, "")
+    }
+
     /// True when the only match is in an extension that is being kept, so the
     /// item was found and yet will not change.
     public func matchesOnlyExtension(of item: FoundItem) -> Bool {
