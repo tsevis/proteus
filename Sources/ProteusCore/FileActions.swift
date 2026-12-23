@@ -58,7 +58,8 @@ public enum FileActions {
     /// anything else already there is a clash.
     static func move(_ source: URL, to destination: URL, fileID: FileFingerprint?) throws {
         let occupant = FileScanner.fileID(at: destination)
-        let sameFile = occupant != nil && occupant == fileID
+        // Without an identifier only the name can tell: same place, new case.
+        let sameFile = occupant.map { $0 == fileID && ($0.isCertain || MoveSet.slot(source) == MoveSet.slot(destination)) } ?? false
         if occupant != nil, !sameFile { throw RenameError.alreadyExists(destination.lastPathComponent) }
         if sameFile {
             try moveViaTemporaryName(source, to: destination)
@@ -69,8 +70,9 @@ public enum FileActions {
 
     /// Refuses to act when the item has gone, or something else now sits at its path.
     static func checkUnchanged(_ url: URL, expected: FileFingerprint?) -> RenameError? {
-        let current = FileScanner.fileID(at: url)
-        if current == nil { return .vanished }
+        guard let current = FileScanner.fileID(at: url) else {
+            return FileScanner.isTooLong(url) ? .pathTooLong : .vanished
+        }
         if let expected, current != expected { return .replaced }
         return nil
     }

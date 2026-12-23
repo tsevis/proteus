@@ -17,7 +17,6 @@ extension SearchModel {
         guard canUndo, let journal = lastJournal else { return }
         isBusy = true
         let outcome = await Task.detached { journal.undo() }.value
-        isBusy = false
         var notes: [String] = []
         // Whatever could not be put back stays undoable, to try again once the
         // obstacle is gone; the rest of the record has been used up.
@@ -31,8 +30,8 @@ extension SearchModel {
         let restored = Journal(kind: journal.kind, date: journal.date,
                                entries: journal.entries.filter { !remaining.entries.contains($0) })
         let report = outcome.report
-        pickedPaths = pickedPaths.map { restored.relocate($0, undoing: true) }
-        removedPaths = Set(removedPaths.map { restored.relocate($0, undoing: true) })
+        await followMoves(restored, undoing: true)
+        isBusy = false
         await finish(String(localized: "Restored: \(report.succeeded)"), report, notes: notes)
     }
 
@@ -58,7 +57,7 @@ extension SearchModel {
             let step = step(for: item)
             let state = step?.problem?.localizedDescription
                 ?? (step?.isChange == true ? String(localized: "Will be renamed") : String(localized: "Unchanged"))
-            return [item.url.path, item.name, step?.newName ?? item.name, state]
+            return [item.url.path, NameMatcher.finderForm(item.name), NameMatcher.finderForm(step?.newName ?? item.name), state]
         }
         do {
             try CSVExport.document([header] + rows).write(to: url, atomically: true, encoding: .utf8)
@@ -85,12 +84,9 @@ extension SearchModel {
     func perform(_ summary: (Int) -> String, _ action: @escaping @Sendable () -> ActionOutcome) async {
         isBusy = true
         let outcome = await Task.detached(operation: action).value
-        isBusy = false
         var notes: [String] = []
         // Anything that changed the disk replaces the older record, so Undo
         // never reaches past this action to an earlier one.
-        pickedPaths = pickedPaths.map { outcome.journal.relocate($0, undoing: false) }
-        removedPaths = Set(removedPaths.map { outcome.journal.relocate($0, undoing: false) })
         if outcome.report.succeeded > 0 {
             lastJournal = outcome.journal.entries.isEmpty ? nil : outcome.journal
             if let journal = lastJournal {
@@ -99,6 +95,9 @@ extension SearchModel {
                 JournalStore.clear(onError: { notes.append($0) })
             }
         }
+        // After saving: quitting now must not lose the undo record.
+        await followMoves(outcome.journal, undoing: false)
+        isBusy = false
         await finish(summary(outcome.report.succeeded), outcome.report, notes: notes)
     }
 

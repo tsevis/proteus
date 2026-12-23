@@ -19,7 +19,7 @@ struct ResultsTable: View {
                 } icon: {
                     Image(systemName: item.isDirectory ? "folder" : "doc")
                 }
-                .help(item.name)
+                .help(NameMatcher.finderForm(item.name))
             }
             TableColumn("New name") { item in newNameCell(item) }
             TableColumn("Location") { item in
@@ -48,7 +48,7 @@ struct ResultsTable: View {
         }
         .quickLookPreview($model.previewURL, in: model.highlightedURLs)
         // Dropped onto the list, files and folders are added as they are,
-        // to rename; a folder is not searched inside.
+        // to rename, a folder with what is inside it if so chosen.
         .dropDestination(for: URL.self) { urls, _ in
             model.addItems(urls)
             return !urls.isEmpty
@@ -77,16 +77,19 @@ struct ResultsTable: View {
         if let step = model.step(for: item) {
             if let problem = step.problem {
                 Label {
-                    Text(verbatim: step.newName.isEmpty ? problem.localizedDescription : step.newName)
+                    Text(verbatim: step.newName.isEmpty ? problem.localizedDescription : NameMatcher.finderForm(step.newName))
                 } icon: {
                     Image(systemName: "exclamationmark.triangle.fill")
                 }
                 .foregroundStyle(.red)
                 .help(problem.localizedDescription)
             } else if step.isChange {
-                Text(verbatim: step.newName)
+                Text(verbatim: NameMatcher.finderForm(step.newName))
                     .foregroundStyle(step.numbered ? .orange : .primary)
-                    .help(step.numbered ? String(localized: "A number was added so two items would not share a name.") : step.newName)
+                    .help(step.numbered ? String(localized: "A number was added so two items would not share a name.") : NameMatcher.finderForm(step.newName))
+            } else if model.isKeptExtension(item) {
+                Text("unchanged: found only in the extension").foregroundStyle(.secondary)
+                    .help("Turn off Keep extension to change it.")
             } else {
                 Text("unchanged").foregroundStyle(.tertiary)
             }
@@ -97,8 +100,8 @@ struct ResultsTable: View {
 
     /// The part of the name the search found, marked.
     private func highlighted(_ name: String) -> AttributedString {
-        guard let matcher = model.searched else { return AttributedString(name) }
-        let shown = matcher.useRegex ? name.precomposedStringWithCanonicalMapping : name
+        guard let matcher = model.searched else { return AttributedString(NameMatcher.finderForm(name)) }
+        let shown = matcher.displayed(name)
         var text = AttributedString(shown)
         for range in matcher.ranges(in: shown) {
             guard let marked = Range(range, in: text) else { continue }

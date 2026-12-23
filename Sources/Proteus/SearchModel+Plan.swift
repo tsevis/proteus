@@ -8,9 +8,14 @@ extension SearchModel {
 
     func step(for item: FoundItem) -> RenameStep? { planByID[item.id] }
 
+    /// The search found this item only by an extension that is being kept.
+    func isKeptExtension(_ item: FoundItem) -> Bool {
+        mode == .findReplace && keepExtension && searched?.matchesOnlyExtension(of: item) == true
+    }
+
     /// A few "old → new" lines for the confirmation dialog.
     var renameExamples: String {
-        renameTargets.prefix(3).map { "\($0.item.name) → \($0.newName)" }.joined(separator: "\n")
+        renameTargets.prefix(3).map { NameMatcher.finderForm($0.item.name) + " → " + NameMatcher.finderForm($0.newName) }.joined(separator: "\n")
     }
 
     var planSummary: String {
@@ -40,7 +45,12 @@ extension SearchModel {
             guard !Task.isCancelled,
                   let steps = try? await runDetached({ try PlanBuilder.steps(for: inputs) }),
                   !Task.isCancelled else { return }
+            let matches = await Task.detached {
+                !inputs.matcher.matchesEverything && inputs.items.allSatisfy { inputs.matcher.matches($0.name) }
+            }.value
+            guard !Task.isCancelled else { return }
             setPlan(steps)
+            selectionMatches = matches
             isPlanning = false
         }
     }

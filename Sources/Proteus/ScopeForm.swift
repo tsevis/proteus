@@ -14,6 +14,9 @@ struct ScopeForm: View {
                 recentMenu
                 Button("Add Files…") { model.chooseItems() }
                     .help("Add files or folders to the list directly, without a search. You can also drag them onto the list.")
+                Toggle("with folder contents", isOn: $model.addContents)
+                    .toggleStyle(.checkbox)
+                    .help("A folder you add or drag onto the list brings everything inside it, as Files, Folders, Hidden and Filters allow. Off adds only the folder itself.")
                 Group {
                     if let path = model.folder?.path { Text(verbatim: path) } else { Text("No folder — or drop one here") }
                 }
@@ -37,6 +40,9 @@ struct ScopeForm: View {
                 Toggle("Folders", isOn: $model.includeFolders)
                 Toggle("Hidden", isOn: $model.includeHidden)
                 Toggle("Match case", isOn: $model.caseSensitive)
+                Toggle("Exact accents", isOn: $model.exactCharacters)
+                    .disabled(model.useRegex)
+                    .help("Off: plain letters also find accented ones and a space finds every kind of space, so αρχειο finds Αρχείο. On: only exactly the characters typed.")
                 Toggle("Regex", isOn: $model.useRegex)
                 Toggle("Spotlight (fast)", isOn: $model.useSpotlight)
                     .help("Searches the Spotlight index: much faster on big folders, but only finds what Spotlight has indexed.")

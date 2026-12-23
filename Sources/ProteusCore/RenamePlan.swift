@@ -86,7 +86,8 @@ public enum RenamePlanner {
                 if claimed.contains(key(item, name)) { return true }
                 if vacating.contains(key(item, name)) { return false }
                 let found = occupant(item.url.deletingLastPathComponent().appendingPathComponent(name))
-                return found != nil && found != item.fileID
+                guard let found else { return false }
+                return !(found.isCertain && found == item.fileID)
             }
             var name = proposal.name
             var numbered = false
@@ -116,7 +117,10 @@ public enum RenamePlanner {
     }
 
     static func validate(_ newName: String, replacing oldName: String) -> RenameError? {
-        if newName.isEmpty || newName.contains("/") || newName.contains(":") || newName == "." || newName == ".." {
+        // A colon on disk is a slash in Finder. A name may keep the ones it
+        // has; a rename never adds one.
+        func colons(_ name: String) -> Int { name.count { $0 == ":" } }
+        if newName.isEmpty || newName.contains("/") || colons(newName) > colons(oldName) || newName == "." || newName == ".." {
             return .invalidName(newName)
         }
         if newName.utf8.count > maxNameBytes { return .tooLong }
@@ -131,6 +135,7 @@ public enum RenameError: LocalizedError, Sendable, Hashable {
     case duplicateInBatch(String)
     case wouldHide(String)
     case tooLong
+    case pathTooLong
     case vanished
     case replaced
     /// Parked under a temporary name to break a swap, and neither its new
@@ -139,11 +144,12 @@ public enum RenameError: LocalizedError, Sendable, Hashable {
 
     public var errorDescription: String? {
         switch self {
-        case .invalidName(let name): return String(localized: "Invalid new name “\(name)”")
-        case .alreadyExists(let name): return String(localized: "“\(name)” already exists in the same folder")
-        case .duplicateInBatch(let name): return String(localized: "Another selected item would also be named “\(name)”")
-        case .wouldHide(let name): return String(localized: "“\(name)” starts with a dot and would become hidden")
+        case .invalidName(let name): return String(localized: "Invalid new name “\(NameMatcher.finderForm(name))”")
+        case .alreadyExists(let name): return String(localized: "“\(NameMatcher.finderForm(name))” already exists in the same folder")
+        case .duplicateInBatch(let name): return String(localized: "Another selected item would also be named “\(NameMatcher.finderForm(name))”")
+        case .wouldHide(let name): return String(localized: "“\(NameMatcher.finderForm(name))” starts with a dot and would become hidden")
         case .tooLong: return String(localized: "The new name is too long")
+        case .pathTooLong: return String(localized: "Its folder path is too long for macOS. Shorten the folders above it first")
         case .vanished: return String(localized: "No longer there: moved or deleted since the search")
         case .replaced: return String(localized: "Something else is now in its place. Search again")
         case .stranded(let name): return String(localized: "Could not finish the rename: left as “\(name)” in the same folder")

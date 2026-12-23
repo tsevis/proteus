@@ -46,7 +46,8 @@ public enum PlanBuilder {
             }
         case .batch:
             names = BatchRenamer.names(for: inputs.items, rules: inputs.rules,
-                                       restartPerFolder: inputs.restartNumbering, taken: inputs.takenDates)
+                                       restartPerFolder: inputs.restartNumbering, taken: inputs.takenDates,
+                                       ignoresVariants: inputs.matcher.ignoresVariants)
         }
         try Task.checkCancellation()
         let proposals = zip(inputs.items, names).map { (item: $0, name: $1) }

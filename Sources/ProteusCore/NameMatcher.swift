@@ -1,39 +1,48 @@
 import Foundation
 
 /// Decides whether a file name matches the search term and computes the new name.
+///
+/// Names are read as Finder shows them: a slash in a name is a colon on disk.
 public struct NameMatcher: Sendable {
     public let term: String
     public let caseSensitive: Bool
     public let useRegex: Bool
+    /// Whether "αρχειο" finds "Αρχείο", and a plain space finds the
+    /// no-break and narrow spaces that look just like it. Never with a regex.
+    public let ignoresVariants: Bool
     private let regex: NSRegularExpression?
+    private let needle: String
 
-    public init(term: String, caseSensitive: Bool, useRegex: Bool) throws {
+    public init(term: String, caseSensitive: Bool, useRegex: Bool, ignoresVariants: Bool = false) throws {
         self.term = term
         self.caseSensitive = caseSensitive
         self.useRegex = useRegex
+        self.ignoresVariants = ignoresVariants && !useRegex
         if useRegex {
             let options: NSRegularExpression.Options = caseSensitive ? [] : [.caseInsensitive]
-            self.regex = try NSRegularExpression(pattern: term.precomposedStringWithCanonicalMapping,
-                                                 options: options)
+            regex = try NSRegularExpression(pattern: term.precomposedStringWithCanonicalMapping, options: options)
+            needle = ""
         } else {
-            self.regex = nil
+            regex = nil
+            let shown = Self.finderForm(term)
+            needle = self.ignoresVariants
+                ? Self.folded(shown.precomposedStringWithCanonicalMapping, caseSensitive: caseSensitive) : shown
         }
     }
 
-    private var stringOptions: String.CompareOptions {
-        caseSensitive ? [] : [.caseInsensitive]
+    private init() {
+        (term, needle, caseSensitive, useRegex, ignoresVariants, regex) = ("", "", false, false, false, nil)
     }
+
+    /// Lists every name and changes none.
+    public static let everything = NameMatcher()
 
     /// An empty term lists everything, so a transform or a batch rename can
     /// work on a whole folder.
     public var matchesEverything: Bool { term.isEmpty }
 
     public func matches(_ name: String) -> Bool {
-        if matchesEverything { return true }
-        if let regex {
-            return !nonEmptyMatches(of: regex, in: name.precomposedStringWithCanonicalMapping).isEmpty
-        }
-        return name.range(of: term, options: stringOptions) != nil
+        matchesEverything || !ranges(inShown: displayed(name)).isEmpty
     }
 
     /// Returns the name with every occurrence of the term replaced.
@@ -42,43 +51,100 @@ public struct NameMatcher: Sendable {
     /// can never select or rewrite a name it does not visibly contain.
     public func replacing(in name: String, with replacement: String) -> String {
         if matchesEverything { return name }
-        guard let regex else {
-            return name.replacingOccurrences(of: term, with: replacement, options: stringOptions)
-        }
-        let source = name.precomposedStringWithCanonicalMapping
-        let matches = nonEmptyMatches(of: regex, in: source)
-        guard !matches.isEmpty else { return name }
+        let source = displayed(name)
+        let edits = edits(in: source, replacement: replacement)
+        guard !edits.isEmpty else { return name }
         let result = NSMutableString(string: source)
-        var offset = 0
-        for match in matches {
-            let substitute = regex.replacementString(for: match, in: source, offset: 0, template: replacement)
-            let range = NSRange(location: match.range.location + offset, length: match.range.length)
-            result.replaceCharacters(in: range, with: substitute)
-            offset += (substitute as NSString).length - match.range.length
-        }
-        return result as String
+        // From the end, so earlier ranges stay valid.
+        for edit in edits.reversed() { result.replaceCharacters(in: edit.range, with: edit.text) }
+        return Self.diskForm(result as String)
     }
 
-    /// Where the term occurs in `name`, for highlighting. Regex ranges refer
-    /// to the NFC form of the name, which is also what the table shows.
-    public func ranges(in name: String) -> [Range<String.Index>] {
+    /// The form of `name` the table shows, and that `ranges` refers to.
+    public func displayed(_ name: String) -> String {
+        let shown = Self.finderForm(name)
+        return useRegex || ignoresVariants ? shown.precomposedStringWithCanonicalMapping : shown
+    }
+
+    /// Where the term occurs in a name already in its `displayed` form.
+    public func ranges(in shown: String) -> [Range<String.Index>] {
         if matchesEverything { return [] }
-        guard let regex else {
-            var found: [Range<String.Index>] = []
-            var start = name.startIndex
-            while let range = name.range(of: term, options: stringOptions, range: start..<name.endIndex) {
-                found.append(range)
-                start = range.upperBound
-            }
-            return found
-        }
-        let source = name.precomposedStringWithCanonicalMapping
-        return nonEmptyMatches(of: regex, in: source).compactMap { Range($0.range, in: source) }
+        return ranges(inShown: shown).compactMap { Range($0, in: shown) }
     }
 
-    private func nonEmptyMatches(of regex: NSRegularExpression, in name: String) -> [NSTextCheckingResult] {
-        regex.matches(in: name, range: NSRange(name.startIndex..., in: name))
-            .filter { $0.range.length > 0 }
+    private func edits(in shown: String, replacement: String) -> [(range: NSRange, text: String)] {
+        guard let regex else { return literalRanges(in: shown).map { ($0, replacement) } }
+        return matches(of: regex, in: shown).map {
+            ($0.range, regex.replacementString(for: $0, in: shown, offset: 0, template: replacement))
+        }
+    }
+
+    private func ranges(inShown shown: String) -> [NSRange] {
+        regex.map { matches(of: $0, in: shown).map(\.range) } ?? literalRanges(in: shown)
+    }
+
+    private func matches(of regex: NSRegularExpression, in shown: String) -> [NSTextCheckingResult] {
+        regex.matches(in: shown, range: NSRange(shown.startIndex..., in: shown)).filter { $0.range.length > 0 }
+    }
+
+    private func literalRanges(in shown: String) -> [NSRange] {
+        let text = (ignoresVariants ? Self.folded(shown, caseSensitive: caseSensitive) : shown) as NSString
+        var options: NSString.CompareOptions = caseSensitive ? [] : [.caseInsensitive]
+        if ignoresVariants { options.insert(.diacriticInsensitive) }
+        var found: [NSRange] = []
+        var start = 0
+        while start < text.length {
+            let range = text.range(of: needle, options: options, range: NSRange(location: start, length: text.length - start))
+            guard range.location != NSNotFound, range.length > 0 else { break }
+            if !ignoresVariants || isSameWord(text, range) {
+                found.append(range)
+                start = NSMaxRange(range)
+            } else {
+                start = NSMaxRange(text.rangeOfComposedCharacterSequence(at: range.location))
+            }
+        }
+        return found
+    }
+}
+
+extension NameMatcher {
+    /// The system's accent-blind search is too generous for renaming, so each
+    /// letter it matched is looked at again. A letter typed plain finds its
+    /// accented forms, but one typed with an accent (ü, é) finds only itself.
+    /// Greek is loose both ways, since its capitals drop their accents.
+    /// Cyrillic is never loose: й and ї are letters, not accented и and і.
+    private func isSameWord(_ text: NSString, _ range: NSRange) -> Bool {
+        // A match that cuts an emoji or an accented letter in two is no match.
+        guard NSEqualRanges(text.rangeOfComposedCharacterSequences(for: range), range) else { return false }
+        let found = Array(text.substring(with: range))
+        let typed = Array(needle)
+        return found.count == typed.count && zip(typed, found).allSatisfy(isSameLetter)
+    }
+
+    private func isSameLetter(_ typed: Character, _ found: Character) -> Bool {
+        let same = caseSensitive ? typed == found : typed.lowercased() == found.lowercased()
+        if same || Self.isIn(0x0370...0x03FF, typed) || Self.isIn(0x1F00...0x1FFF, typed) { return true }
+        if Self.isIn(0x0400...0x052F, typed) { return false }
+        let plain = String(typed).applyingTransform(.stripDiacritics, reverse: false)
+        return plain == String(typed)
+    }
+
+    private static func isIn(_ block: ClosedRange<UInt32>, _ letter: Character) -> Bool {
+        letter.unicodeScalars.first.map { block.contains($0.value) } ?? false
+    }
+
+    /// Finder shows a colon on disk as a slash, and never shows a colon.
+    public static func finderForm(_ name: String) -> String { name.replacingOccurrences(of: ":", with: "/") }
+    static func diskForm(_ name: String) -> String { name.replacingOccurrences(of: "/", with: ":") }
+
+    /// Every kind of space as a plain one and, unless case matters, a final
+    /// sigma as any other. Each swap is one UTF-16 unit for one, so ranges
+    /// found here hold in the original.
+    static func folded(_ text: String, caseSensitive: Bool) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.map { scalar in
+            if scalar == "\t" || scalar.properties.generalCategory == .spaceSeparator { return " " }
+            return scalar == "ς" && !caseSensitive ? "σ" : scalar
+        }))
     }
 }
 
@@ -93,5 +159,22 @@ extension NameMatcher {
         let parts = NameParts(item.name, isDirectory: item.isDirectory)
         let stem = transform.apply(to: replacing(in: parts.stem, with: replacement))
         return NameParts.join(stem, parts.ext)
+    }
+
+    /// Text every match is sure to contain, for the Spotlight index to narrow
+    /// by, or nil when there is none. The index knows nothing of look-alike
+    /// spaces, final sigmas or Finder's slashes, so it gets the longest piece
+    /// of the term without them.
+    public var indexTerm: String? {
+        guard !useRegex, !matchesEverything else { return nil }
+        let unsure: Set<Character> = ["/", ":", "σ", "ς", "Σ"]
+        let pieces = term.split(whereSeparator: { $0.isWhitespace || unsure.contains($0) })
+        return pieces.max(by: { $0.count < $1.count }).map(String.init)
+    }
+
+    /// True when the only match is in an extension that is being kept, so the
+    /// item was found and yet will not change.
+    public func matchesOnlyExtension(of item: FoundItem) -> Bool {
+        !matchesEverything && matches(item.name) && !matches(NameParts(item.name, isDirectory: item.isDirectory).stem)
     }
 }

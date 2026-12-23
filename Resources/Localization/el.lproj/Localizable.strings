@@ -120,7 +120,6 @@
 "Title Case" = "Πρώτο Γράμμα Κεφαλαίο";
 "To rename: %lld" = "Για μετονομασία: %lld";
 "Transform" = "Μετασχηματισμός";
-"Type a name to search for first: an empty search lists everything." = "Γράψε πρώτα ένα όνομα για αναζήτηση: η κενή αναζήτηση δείχνει τα πάντα.";
 "UPPERCASE" = "ΚΕΦΑΛΑΙΑ";
 "Unchanged" = "Χωρίς αλλαγή";
 "Uncheck" = "Αποεπιλογή";
@@ -156,3 +155,19 @@
 "Reading photo dates…" = "Ανάγνωση ημερομηνιών λήψης…";
 "Stopped reading photo dates: items not read use their creation date." = "Η ανάγνωση ημερομηνιών λήψης διακόπηκε: όσα δεν διαβάστηκαν παίρνουν την ημερομηνία δημιουργίας τους.";
 "Could not finish the rename: left as “%@” in the same folder" = "Η μετονομασία δεν ολοκληρώθηκε: παρέμεινε ως «%@» στον ίδιο φάκελο";
+"Not searched, could not be read (check permissions): %@" = "Δεν ελέγχθηκαν, δεν ήταν δυνατή η ανάγνωση (δες τα δικαιώματα): %@";
+"Not searched, the path is too long for macOS: %@" = "Δεν ελέγχθηκαν, η διαδρομή είναι πολύ μεγάλη για το macOS: %@";
+"Not searched inside, links to other folders: %@" = "Δεν ελέγχθηκε το εσωτερικό, σύνδεσμοι προς άλλους φακέλους: %@";
+"Not searched inside, packages: %@" = "Δεν ελέγχθηκε το εσωτερικό, πακέτα: %@";
+"Its folder path is too long for macOS. Shorten the folders above it first" = "Η διαδρομή του είναι πολύ μεγάλη για το macOS. Συντόμευσε πρώτα τους φακέλους που το περιέχουν";
+"Spotlight lists only what it has indexed. Turn it off for a complete search." = "Το Spotlight δείχνει μόνο ό,τι έχει ευρετηριάσει. Απενεργοποίησέ το για πλήρη αναζήτηση.";
+"Type a name to search for first. Every checked item must contain it." = "Γράψε πρώτα ένα όνομα για αναζήτηση. Κάθε επιλεγμένο στοιχείο πρέπει να το περιέχει.";
+"Adding…" = "Προσθήκη…";
+"Adding stopped. Nothing was added." = "Η προσθήκη διακόπηκε. Δεν προστέθηκε τίποτα.";
+"Could not add: %@" = "Αποτυχία προσθήκης: %@";
+"with folder contents" = "με τα περιεχόμενα φακέλων";
+"A folder you add or drag onto the list brings everything inside it, as Files, Folders, Hidden and Filters allow. Off adds only the folder itself." = "Ένας φάκελος που προσθέτεις ή σέρνεις στη λίστα φέρνει και όλα τα περιεχόμενά του, όσα επιτρέπουν τα Αρχεία, Φάκελοι, Κρυφά και Φίλτρα. Αν είναι ανενεργό, προστίθεται μόνο ο ίδιος ο φάκελος.";
+"Exact accents" = "Ακριβείς τόνοι";
+"Off: plain letters also find accented ones and a space finds every kind of space, so αρχειο finds Αρχείο. On: only exactly the characters typed." = "Ανενεργό: τα άτονα γράμματα βρίσκουν και τα τονισμένα, και το κενό κάθε είδος κενού, οπότε το αρχειο βρίσκει το Αρχείο. Ενεργό: μόνο οι χαρακτήρες ακριβώς όπως πληκτρολογήθηκαν.";
+"unchanged: found only in the extension" = "χωρίς αλλαγή: βρέθηκε μόνο στην κατάληξη";
+"Turn off Keep extension to change it." = "Απενεργοποίησε τη διατήρηση κατάληξης για να αλλάξει.";

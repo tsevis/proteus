@@ -120,7 +120,6 @@
 "Title Case" = "Wortanfänge Groß";
 "To rename: %lld" = "Umzubenennen: %lld";
 "Transform" = "Umwandeln";
-"Type a name to search for first: an empty search lists everything." = "Gib zuerst einen Suchbegriff ein: Eine leere Suche listet alles auf.";
 "UPPERCASE" = "GROSSBUCHSTABEN";
 "Unchanged" = "Unverändert";
 "Uncheck" = "Markierung aufheben";
@@ -156,3 +155,19 @@
 "Reading photo dates…" = "Aufnahmedaten werden gelesen …";
 "Stopped reading photo dates: items not read use their creation date." = "Lesen der Aufnahmedaten gestoppt: Nicht gelesene Objekte verwenden ihr Erstellungsdatum.";
 "Could not finish the rename: left as “%@” in the same folder" = "Umbenennen nicht abgeschlossen: liegt als „%@“ im selben Ordner";
+"Not searched, could not be read (check permissions): %@" = "Nicht durchsucht, nicht lesbar (Zugriffsrechte prüfen): %@";
+"Not searched, the path is too long for macOS: %@" = "Nicht durchsucht, der Pfad ist zu lang für macOS: %@";
+"Not searched inside, links to other folders: %@" = "Inhalt nicht durchsucht, Links zu anderen Ordnern: %@";
+"Not searched inside, packages: %@" = "Inhalt nicht durchsucht, Pakete: %@";
+"Its folder path is too long for macOS. Shorten the folders above it first" = "Der Pfad ist zu lang für macOS. Kürze zuerst die übergeordneten Ordner";
+"Spotlight lists only what it has indexed. Turn it off for a complete search." = "Spotlight zeigt nur, was indiziert ist. Für eine vollständige Suche ausschalten.";
+"Type a name to search for first. Every checked item must contain it." = "Gib zuerst einen Suchbegriff ein. Jedes markierte Objekt muss ihn enthalten.";
+"Adding…" = "Wird hinzugefügt …";
+"Adding stopped. Nothing was added." = "Hinzufügen gestoppt. Es wurde nichts hinzugefügt.";
+"Could not add: %@" = "Hinzufügen nicht möglich: %@";
+"with folder contents" = "mit Ordnerinhalt";
+"A folder you add or drag onto the list brings everything inside it, as Files, Folders, Hidden and Filters allow. Off adds only the folder itself." = "Ein hinzugefügter oder auf die Liste gezogener Ordner bringt seinen gesamten Inhalt mit, soweit Dateien, Ordner, Versteckte und Filter es zulassen. Aus: nur der Ordner selbst.";
+"Exact accents" = "Akzente genau";
+"Off: plain letters also find accented ones and a space finds every kind of space, so αρχειο finds Αρχείο. On: only exactly the characters typed." = "Aus: Einfache Buchstaben finden auch solche mit Akzent, ein Leerzeichen jede Art von Leerzeichen; αρχειο findet also Αρχείο. Ein: nur genau die eingegebenen Zeichen.";
+"unchanged: found only in the extension" = "unverändert: nur in der Endung gefunden";
+"Turn off Keep extension to change it." = "Zum Ändern das Beibehalten der Endung ausschalten.";

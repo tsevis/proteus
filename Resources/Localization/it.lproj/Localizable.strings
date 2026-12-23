@@ -120,7 +120,6 @@
 "Title Case" = "Iniziali Maiuscole";
 "To rename: %lld" = "Da rinominare: %lld";
 "Transform" = "Trasforma";
-"Type a name to search for first: an empty search lists everything." = "Scrivi prima un nome da cercare: una ricerca vuota elenca tutto.";
 "UPPERCASE" = "MAIUSCOLO";
 "Unchanged" = "Invariato";
 "Uncheck" = "Deseleziona";
@@ -156,3 +155,19 @@
 "Reading photo dates…" = "Lettura delle date di scatto…";
 "Stopped reading photo dates: items not read use their creation date." = "Lettura delle date di scatto interrotta: gli elementi non letti usano la data di creazione.";
 "Could not finish the rename: left as “%@” in the same folder" = "Impossibile completare la rinomina: lasciato come «%@» nella stessa cartella";
+"Not searched, could not be read (check permissions): %@" = "Non esaminati, lettura impossibile (controlla i permessi): %@";
+"Not searched, the path is too long for macOS: %@" = "Non esaminati, il percorso è troppo lungo per macOS: %@";
+"Not searched inside, links to other folders: %@" = "Contenuto non esaminato, link ad altre cartelle: %@";
+"Not searched inside, packages: %@" = "Contenuto non esaminato, pacchetti: %@";
+"Its folder path is too long for macOS. Shorten the folders above it first" = "Il percorso è troppo lungo per macOS. Accorcia prima le cartelle che lo contengono";
+"Spotlight lists only what it has indexed. Turn it off for a complete search." = "Spotlight elenca solo ciò che ha indicizzato. Disattivalo per una ricerca completa.";
+"Type a name to search for first. Every checked item must contain it." = "Digita prima un nome da cercare. Ogni elemento selezionato deve contenerlo.";
+"Adding…" = "Aggiunta in corso…";
+"Adding stopped. Nothing was added." = "Aggiunta interrotta. Non è stato aggiunto nulla.";
+"Could not add: %@" = "Impossibile aggiungere: %@";
+"with folder contents" = "con il contenuto delle cartelle";
+"A folder you add or drag onto the list brings everything inside it, as Files, Folders, Hidden and Filters allow. Off adds only the folder itself." = "Una cartella aggiunta o trascinata nell’elenco porta con sé tutto il contenuto, secondo File, Cartelle, Nascosti e Filtri. Se disattivato, si aggiunge solo la cartella.";
+"Exact accents" = "Accenti esatti";
+"Off: plain letters also find accented ones and a space finds every kind of space, so αρχειο finds Αρχείο. On: only exactly the characters typed." = "Disattivato: le lettere semplici trovano anche quelle accentate e lo spazio ogni tipo di spazio, quindi αρχειο trova Αρχείο. Attivato: solo i caratteri esatti digitati.";
+"unchanged: found only in the extension" = "invariato: trovato solo nell’estensione";
+"Turn off Keep extension to change it." = "Disattiva il mantenimento dell’estensione per modificarlo.";
