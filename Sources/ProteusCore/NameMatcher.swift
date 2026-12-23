@@ -154,12 +154,26 @@ extension NameMatcher {
     /// `keepExtension` a file's extension is left exactly as it is.
     public func proposedName(for item: FoundItem, replacement: String, keepExtension: Bool,
                              transform: NameTransform) -> String {
-        guard keepExtension else {
-            return transform.apply(toName: replacing(in: item.name, with: replacement), isDirectory: item.isDirectory)
-        }
         let parts = NameParts(item.name, isDirectory: item.isDirectory)
-        let stem = transform.apply(to: replacing(in: parts.stem, with: replacement))
+        // Only a deletion: spaces typed as part of a replacement are meant.
+        let tidy = { replacement.isEmpty ? Self.withoutNewOuterSpaces($0, comparedTo: parts.stem) : $0 }
+        guard keepExtension else {
+            let new = NameParts(replacing(in: item.name, with: replacement), isDirectory: item.isDirectory)
+            return transform.apply(toName: NameParts.join(tidy(new.stem), new.ext), isDirectory: item.isDirectory)
+        }
+        let stem = transform.apply(to: tidy(replacing(in: parts.stem, with: replacement)))
         return NameParts.join(stem, parts.ext)
+    }
+
+    /// Drops the space a deleted word leaves at either end of a name. An end
+    /// that already had a space keeps what it has.
+    private static func withoutNewOuterSpaces(_ new: String, comparedTo old: String) -> String {
+        var result = Substring(new)
+        if old.first?.isWhitespace != true { result = result.drop(while: \.isWhitespace) }
+        if old.last?.isWhitespace != true {
+            while result.last?.isWhitespace == true { result.removeLast() }
+        }
+        return String(result)
     }
 
     /// Text every match is sure to contain, for the Spotlight index to narrow

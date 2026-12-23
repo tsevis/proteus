@@ -24,7 +24,8 @@ There are two ways to say what the new name should be.
 ### Find & Replace
 
 Replace the text you searched for with something else, or with nothing to
-remove it. Then, if you like, apply a ready-made transform to the whole name:
+remove it. Removing a word at the start or end of a name also removes the space
+it leaves there. Then, if you like, apply a ready-made transform to the whole name:
 
 | Transform | `Γιάννης Logo Final.PNG` becomes (Keep extension off) |
 |---|---|
