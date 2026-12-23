@@ -230,3 +230,14 @@ import Testing
         #expect(wide >= narrow)
     }
 }
+
+@Suite struct EmptyRegex {
+    // The regex engine refuses an empty pattern, so an empty field with Regex
+    // on showed an error where the same field without it lists everything.
+    @Test func anEmptyRegexListsEverythingAndChangesNothing() throws {
+        let matcher = try NameMatcher(term: "", caseSensitive: false, useRegex: true)
+        #expect(matcher.matches("Αρχείο 1.txt"))
+        #expect(matcher.replacing(in: "Αρχείο 1.txt", with: "x") == "Αρχείο 1.txt")
+        #expect(throws: (any Error).self) { try NameMatcher(term: "(", caseSensitive: false, useRegex: true) }
+    }
+}

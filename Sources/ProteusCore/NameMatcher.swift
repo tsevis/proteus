@@ -18,7 +18,8 @@ public struct NameMatcher: Sendable {
         self.caseSensitive = caseSensitive
         self.useRegex = useRegex
         self.ignoresVariants = ignoresVariants && !useRegex
-        if useRegex {
+        // The regex engine refuses an empty pattern; here it lists everything.
+        if useRegex, !term.isEmpty {
             let options: NSRegularExpression.Options = caseSensitive ? [] : [.caseInsensitive]
             regex = try NSRegularExpression(pattern: term.precomposedStringWithCanonicalMapping, options: options)
             needle = ""
