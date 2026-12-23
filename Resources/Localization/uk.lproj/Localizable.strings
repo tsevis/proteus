@@ -120,7 +120,6 @@
 "Title Case" = "Кожне Слово З Великої";
 "To rename: %lld" = "До перейменування: %lld";
 "Transform" = "Перетворення";
-"Type a name to search for first: an empty search lists everything." = "Спершу введіть назву для пошуку: порожній пошук показує все.";
 "UPPERCASE" = "ВЕЛИКІ ЛІТЕРИ";
 "Unchanged" = "Без змін";
 "Uncheck" = "Зняти позначку";
@@ -156,3 +155,19 @@
 "Reading photo dates…" = "Читання дат зйомки…";
 "Stopped reading photo dates: items not read use their creation date." = "Читання дат зйомки зупинено: для непрочитаних елементів використано дату створення.";
 "Could not finish the rename: left as “%@” in the same folder" = "Не вдалося завершити перейменування: залишено як «%@» у тій самій папці";
+"Not searched, could not be read (check permissions): %@" = "Не переглянуто, не вдалося прочитати (перевірте права доступу): %@";
+"Not searched, the path is too long for macOS: %@" = "Не переглянуто, шлях задовгий для macOS: %@";
+"Not searched inside, links to other folders: %@" = "Вміст не переглянуто, посилання на інші папки: %@";
+"Not searched inside, packages: %@" = "Вміст не переглянуто, пакети: %@";
+"Its folder path is too long for macOS. Shorten the folders above it first" = "Шлях задовгий для macOS. Спершу скоротіть назви папок вище";
+"Spotlight lists only what it has indexed. Turn it off for a complete search." = "Spotlight показує лише проіндексоване. Вимкніть його для повного пошуку.";
+"Type a name to search for first. Every checked item must contain it." = "Спершу введіть назву для пошуку. Її має містити кожен позначений елемент.";
+"Adding…" = "Додавання…";
+"Adding stopped. Nothing was added." = "Додавання зупинено. Нічого не додано.";
+"Could not add: %@" = "Не вдалося додати: %@";
+"with folder contents" = "із вмістом папок";
+"A folder you add or drag onto the list brings everything inside it, as Files, Folders, Hidden and Filters allow. Off adds only the folder itself." = "Папка, яку додано чи перетягнуто до списку, додає весь свій вміст відповідно до параметрів файлів, папок, прихованих і фільтрів. Вимкнено: лише сама папка.";
+"Exact accents" = "Точні наголоси";
+"Off: plain letters also find accented ones and a space finds every kind of space, so αρχειο finds Αρχείο. On: only exactly the characters typed." = "Вимкнено: звичайні літери знаходять і літери з діакритикою, а пробіл — будь-який вид пробілу, тож αρχειο знаходить Αρχείο. Увімкнено: лише точно введені символи.";
+"unchanged: found only in the extension" = "без змін: знайдено лише в розширенні";
+"Turn off Keep extension to change it." = "Вимкніть збереження розширення, щоб змінити його.";

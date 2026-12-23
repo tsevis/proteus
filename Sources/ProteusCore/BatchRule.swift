@@ -73,10 +73,11 @@ public enum BatchRenamer {
     }
 
     /// New names for a whole batch, in order. The date formatters and matchers
-    /// the rows need are built once for the batch, not once per item.
+    /// the rows need are built once for the batch, not once per item. With
+    /// `ignoresVariants`, find-and-replace rows match as loosely as the search.
     public static func names(for items: [FoundItem], rules: [BatchRule], restartPerFolder: Bool,
-                             taken: [String: Date]) -> [String] {
-        let context = RuleContext(rules)
+                             taken: [String: Date], ignoresVariants: Bool = false) -> [String] {
+        let context = RuleContext(rules, ignoresVariants: ignoresVariants)
         let positions = positions(for: items, restartPerFolder: restartPerFolder)
         return zip(items, positions).map { item, position in
             name(for: item, rules: rules, position: position, taken: taken[item.id], context: context)
@@ -91,7 +92,7 @@ public enum BatchRenamer {
         for rule in rules {
             switch rule.kind {
             case .text:
-                built += rule.text
+                built += withoutSlashes(rule.text)
             case .currentName:
                 built += parts.stem
             case .sequenceNumber:
@@ -99,13 +100,13 @@ public enum BatchRenamer {
             case .sequenceLetter:
                 built += letters(for: position)
             case .date:
-                built += context.formatted(date(for: item, source: rule.dateSource, taken: taken), rule: rule)
+                built += withoutSlashes(context.formatted(date(for: item, source: rule.dateSource, taken: taken), rule: rule))
             case .folderName:
-                built += item.url.deletingLastPathComponent().lastPathComponent
+                built += withoutSlashes(item.url.deletingLastPathComponent().lastPathComponent)
             case .replace:
                 // A pass over the name built so far, as in Bridge.
                 if let matcher = context.matchers[rule.id] {
-                    built = matcher.replacing(in: built, with: rule.replacement)
+                    built = matcher.replacing(in: built, with: withoutSlashes(rule.replacement))
                 }
             case .transform:
                 built = rule.transform.apply(to: built)
@@ -113,11 +114,14 @@ public enum BatchRenamer {
                 if !item.isDirectory { ext = rule.text.trimmingCharacters(in: CharacterSet(charactersIn: ". ")) }
             }
         }
-        // A slash would move the item into another folder; a colon shows as a
-        // slash in Finder. Neither is ever what the preview meant.
-        let safe = built.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        return NameParts.join(safe, ext)
+        return NameParts.join(built.trimmingCharacters(in: .whitespacesAndNewlines), ext)
+    }
+
+    /// A slash would move the item into another folder; a colon shows as a
+    /// slash in Finder. Neither is ever what a row meant to add. The ones the
+    /// current name already has stay.
+    private static func withoutSlashes(_ text: String) -> String {
+        text.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
     }
 
     /// Positions for `items` in order, counting from zero, optionally starting
@@ -168,7 +172,7 @@ struct RuleContext {
     let formatters: [UUID: DateFormatter]
     let matchers: [UUID: NameMatcher]
 
-    init(_ rules: [BatchRule]) {
+    init(_ rules: [BatchRule], ignoresVariants: Bool = false) {
         formatters = Dictionary(rules.filter { $0.kind == .date }.map { rule in
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -176,7 +180,7 @@ struct RuleContext {
             return (rule.id, formatter)
         }, uniquingKeysWith: { first, _ in first })
         matchers = Dictionary(rules.filter { $0.kind == .replace }.compactMap { rule in
-            (try? NameMatcher(term: rule.text, caseSensitive: false, useRegex: false)).map { (rule.id, $0) }
+            (try? NameMatcher(term: rule.text, caseSensitive: false, useRegex: false, ignoresVariants: ignoresVariants)).map { (rule.id, $0) }
         }, uniquingKeysWith: { first, _ in first })
     }
 

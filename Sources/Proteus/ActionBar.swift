@@ -40,7 +40,7 @@ struct ActionBar: View {
             Button("Move to Trash", role: .destructive) { confirmTrash = true }
                 .disabled(!model.canTrash)
                 .help(Text(verbatim: model.canAct && !model.canTrash
-                      ? String(localized: "Type a name to search for first: an empty search lists everything.") : ""))
+                      ? String(localized: "Type a name to search for first. Every checked item must contain it.") : ""))
         }
         .alert(tagMode == .remove ? "Remove Finder Tag" : "Add Finder Tag", isPresented: tagBinding) {
             TextField("Tag", text: $tagText)

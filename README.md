@@ -71,7 +71,9 @@ starts the sequence again in every folder.
   which is what you want for a batch rename. The clock menu holds recent
   folders.
 - **Add items by hand.** **Add Files…**, or drag files and folders from Finder
-  onto the list. A folder added this way is renamed itself, not searched.
+  onto the list. A folder brings everything inside it, as **Files**,
+  **Folders**, **Hidden** and **Filters** allow; turn off **with folder
+  contents** to add only the folder itself.
   Hand-picked items stay in the list across searches.
 - **Narrow it down.** Choose **Files** and **Folders**, include **Hidden**
   items, **Match case**, or open **Filters** to keep only certain extensions
@@ -104,7 +106,7 @@ Proteus changes file names, so it is built to refuse rather than guess.
   every item is checked again on disk just before it is renamed. If something
   else has taken its place since the search, it is skipped.
 - **Nothing is deleted for good.** Move to Trash means the Trash. It is
-  disabled when the search is empty, so one click can never throw away a whole
+  disabled unless every checked item contains the text you searched for, so one click can never throw away a whole
   folder.
 - **Packages stay closed.** Apps, Photos libraries, Final Cut libraries and
   other packages are treated as single items. Proteus never looks or renames
@@ -116,8 +118,14 @@ Proteus changes file names, so it is built to refuse rather than guess.
   two names works: an item may take a name another item in the batch is
   leaving, and a swap waits briefly under a temporary name. Undo reverses it
   the same way.
-- **Greek names written on other systems** (decomposed Unicode) are matched
-  like any others.
+- **Look-alike names are found.** A plain letter also finds its accented forms
+  and a space every kind of space, so `αρχειο` finds `Αρχείο`. An accent you
+  type outside Greek is respected: `ü` never finds `u`. **Exact accents** turns
+  this off. Greek
+  names written on other systems (decomposed Unicode) match either way.
+- **Nothing is left out in silence.** Folders that were not looked inside (no
+  permission, a path too long for macOS, a link, a package) are listed under
+  the table with the reason.
 - **Nothing leaves this Mac.** No network access, no analytics.
 
 ## Building

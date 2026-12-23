@@ -28,18 +28,6 @@ public struct FoundItem: Identifiable, Hashable, Sendable {
     public var name: String { url.lastPathComponent }
 }
 
-/// A deleted file's inode number can be handed to a new file, so identity also needs the creation date.
-public struct FileFingerprint: Hashable, Sendable, Codable {
-    let inode: UInt64
-    let created: Date?
-
-    init?(_ values: URLResourceValues) {
-        guard let inode = values.fileIdentifier else { return nil }
-        self.inode = inode
-        self.created = values.creationDate
-    }
-}
-
 public struct ScanOptions: Sendable {
     public let includeFiles: Bool
     public let includeFolders: Bool
@@ -71,21 +59,32 @@ public enum FileScanner {
     }
 
     /// Walks `root` recursively and returns every item whose name matches.
+    public static func scan(root: URL, matcher: NameMatcher, options: ScanOptions) throws -> [FoundItem] {
+        try survey(root: root, matcher: matcher, options: options).items
+    }
+
+    /// Walks `root` recursively: every item whose name matches, and every
+    /// folder that was not looked inside, with the reason.
     /// Packages (apps, Photos and Final Cut libraries…) are listed as single
     /// items; nothing inside them is ever offered for renaming.
-    public static func scan(root: URL, matcher: NameMatcher, options: ScanOptions) throws -> [FoundItem] {
+    public static func survey(root: URL, matcher: NameMatcher, options: ScanOptions) throws -> ScanResult {
+        let root = realFolder(root)
         try refuseIfInsidePackage(root)
         var enumOptions: FileManager.DirectoryEnumerationOptions = [.skipsPackageDescendants]
         if !options.includeHidden { enumOptions.insert(.skipsHiddenFiles) }
 
+        var skipped: [SkippedPlace] = []
         let keys = keys(for: options)
         guard let enumerator = FileManager.default.enumerator(
-            at: root, includingPropertiesForKeys: keys, options: enumOptions
+            at: root, includingPropertiesForKeys: keys, options: enumOptions,
+            errorHandler: { url, error in
+                skipped.append(SkippedPlace(url: url, reason: isTooDeep(url, error) ? .tooDeep : .unreadable))
+                return true
+            }
         ) else {
             throw CocoaError(.fileReadNoPermission, userInfo: [NSFilePathErrorKey: root.path])
         }
 
-        let rootDepth = root.standardizedFileURL.pathComponents.count
         var results: [FoundItem] = []
         for case let url as URL in enumerator {
             try Task.checkCancellation()
@@ -93,11 +92,44 @@ public enum FileScanner {
                 enumerator.skipDescendants()
                 continue
             }
-            if let item = inspect(url, rootDepth: rootDepth, matcher: matcher, options: options) {
-                results.append(item)
-            }
+            if let place = closedPlace(url) { skipped.append(place) }
+            if let item = inspect(url, matcher: matcher, options: options) { results.append(item) }
         }
-        return sorted(results)
+        return ScanResult(items: sorted(results), skipped: skipped)
+    }
+
+    /// The enumerator lists nothing for a root that is itself a link, so the
+    /// link is followed first.
+    public static func realFolder(_ url: URL) -> URL {
+        let isLink = (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true
+        return isLink ? url.resolvingSymlinksInPath() : url
+    }
+
+    /// A folder the walk lists but does not enter: a package, a link to a
+    /// folder, or one whose contents have paths the system cannot open.
+    private static func closedPlace(_ url: URL) -> SkippedPlace? {
+        guard let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .isSymbolicLinkKey]) else {
+            return isTooLong(url) ? SkippedPlace(url: url, reason: .tooDeep) : nil
+        }
+        if values.isSymbolicLink == true {
+            // Asked afresh: this URL's own values describe the link.
+            var isDirectory: ObjCBool = false
+            let exists = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
+            return exists && isDirectory.boolValue ? SkippedPlace(url: url, reason: .link) : nil
+        }
+        guard values.isDirectory == true else { return nil }
+        if values.isPackage == true { return SkippedPlace(url: url, reason: .package) }
+        return isTooLong(url) ? SkippedPlace(url: url, reason: .tooDeep) : nil
+    }
+
+    private static func isTooDeep(_ url: URL, _ error: Error) -> Bool {
+        let underlying = (error as NSError).userInfo[NSUnderlyingErrorKey] as? NSError
+        return underlying?.code == Int(ENAMETOOLONG) || isTooLong(url)
+    }
+
+    /// Measured as the system does: with accents apart from their letters.
+    static func isTooLong(_ url: URL) -> Bool {
+        url.path.decomposedStringWithCanonicalMapping.utf8.count >= Int(PATH_MAX)
     }
 
     /// Turns paths Spotlight reported into items, applying every rule the
@@ -116,7 +148,7 @@ public enum FileScanner {
             if inside.contains(where: protectedFolders.contains) { return nil }
             if !options.includeHidden, inside.contains(where: { $0.hasPrefix(".") }) { return nil }
             if hasPackageAncestor(url, rootDepth: rootDepth, cache: &packageCache) { return nil }
-            return inspect(url, rootDepth: rootDepth, matcher: matcher, options: options)
+            return inspect(url, matcher: matcher, options: options)
         }
         return sorted(items)
     }
@@ -125,21 +157,36 @@ public enum FileScanner {
     /// Each is listed itself, never its contents. Anything inside a package
     /// or a protected folder is refused, as the folder walk would.
     public static func items(for urls: [URL]) -> (items: [FoundItem], refused: [String]) {
-        let everything = (try? NameMatcher(term: "", caseSensitive: false, useRegex: false))!
         let options = ScanOptions(includeFiles: true, includeFolders: true, includeHidden: true)
+        var packageCache: [String: Bool] = [:]
         var items: [FoundItem] = []
         var refused: [String] = []
         for url in urls.map(\.standardizedFileURL) {
-            let inProtected = url.pathComponents.contains(where: protectedFolders.contains)
-            let inPackage = (try? refuseIfInsidePackage(url.deletingLastPathComponent())) == nil
-            guard !inProtected, !inPackage,
-                  let item = inspect(url, rootDepth: 0, matcher: everything, options: options) else {
+            guard !url.pathComponents.contains(where: protectedFolders.contains),
+                  !hasPackageAncestor(url, rootDepth: 1, cache: &packageCache),
+                  let item = inspect(url, matcher: .everything, options: options) else {
                 refused.append(url.lastPathComponent)
                 continue
             }
             items.append(item)
         }
         return (sorted(items), refused)
+    }
+
+    /// Items added by hand and, with `withContents`, everything inside the
+    /// folders among them that `options` allow. The picked items themselves
+    /// are always listed.
+    public static func added(_ urls: [URL], withContents: Bool, options: ScanOptions) throws -> AddedItems {
+        let picked = items(for: urls)
+        guard withContents else { return AddedItems(items: picked.items, refused: picked.refused, skipped: []) }
+        let inside = try picked.items.filter(\.isDirectory).map {
+            try survey(root: $0.url, matcher: .everything, options: options)
+        }
+        // A folder dropped together with one inside it is walked twice.
+        let all = Dictionary((picked.items + inside.flatMap(\.items)).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var seen = Set<SkippedPlace>()
+        return AddedItems(items: sorted(Array(all.values)), refused: picked.refused,
+                          skipped: (picked.items.compactMap { closedPlace($0.url) } + inside.flatMap(\.skipped)).filter { seen.insert($0).inserted })
     }
 
     /// The enumerator skips packages below the root, never the root itself:
@@ -168,7 +215,10 @@ public enum FileScanner {
         return false
     }
 
-    static func inspect(_ url: URL, rootDepth: Int, matcher: NameMatcher, options: ScanOptions) -> FoundItem? {
+    static func inspect(_ url: URL, matcher: NameMatcher, options: ScanOptions) -> FoundItem? {
+        // One spelling for `/tmp` and `/private/tmp`, or a file found by a
+        // search and added by hand would be listed twice.
+        let url = url.path.hasPrefix("/private/") ? url.standardizedFileURL : url
         let values = try? url.resourceValues(forKeys: Set(keys(for: options)))
         let isDir = (values?.isDirectory ?? false) && !(values?.isPackage ?? false)
         if !options.includeHidden, values?.isHidden == true { return nil }
@@ -179,7 +229,7 @@ public enum FileScanner {
             // Counted from the volume's root, so items from different searches
             // and from the hand-picked list order correctly against each other.
             depth: url.standardizedFileURL.pathComponents.count,
-            fileID: values.flatMap(FileFingerprint.init),
+            fileID: values.map(FileFingerprint.init),
             created: values?.creationDate, modified: values?.contentModificationDate,
             size: values?.fileSize.map(Int64.init), tags: values?.tagNames ?? []
         )
@@ -197,6 +247,6 @@ public enum FileScanner {
     /// Reads from disk: URLs from the scan cache their resource values.
     public static func fileID(at url: URL) -> FileFingerprint? {
         let fresh = URL(fileURLWithPath: url.path)
-        return (try? fresh.resourceValues(forKeys: [.fileIdentifierKey, .creationDateKey])).flatMap(FileFingerprint.init)
+        return (try? fresh.resourceValues(forKeys: [.fileIdentifierKey, .creationDateKey])).map(FileFingerprint.init)
     }
 }

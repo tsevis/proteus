@@ -12,6 +12,8 @@ final class SearchModel: ObservableObject {
     @Published var term = "" { didSet { if term != oldValue { discardResults() } } }
     @Published var caseSensitive = false { didSet { if caseSensitive != oldValue { discardResults() } } }
     @Published var useRegex = false { didSet { if useRegex != oldValue { discardResults() } } }
+    /// Off by default: accents and look-alike spaces are ignored.
+    @Published var exactCharacters = false { didSet { if exactCharacters != oldValue { discardResults() } } }
     @Published var includeFiles = true { didSet { if includeFiles != oldValue { discardResults() } } }
     @Published var includeFolders = true { didSet { if includeFolders != oldValue { discardResults() } } }
     @Published var includeHidden = false { didSet { if includeHidden != oldValue { discardResults() } } }
@@ -33,9 +35,17 @@ final class SearchModel: ObservableObject {
     @Published var previewURL: URL?
     @Published var status = String(localized: "Choose a folder and type what you are looking for.")
     @Published var failures: [String] = []
+    /// What the last search, and the last items added, did not look inside.
+    @Published var searchNotes: [String] = []
+    @Published var addNotes: [String] = []
+    /// Whether a folder added by hand brings everything inside it.
+    @Published var addContents = true
     @Published var isBusy = false
     @Published private(set) var isSearching = false
     @Published var isReadingDates = false
+    @Published var isAdding = false
+    /// Whether a term was typed and every checked item contains it. Worked out with the plan.
+    @Published var selectionMatches = false
     /// True from an input change until the plan for it is on screen. Rename
     /// waits for it, so it always carries out the plan the table shows.
     @Published var isPlanning = false
@@ -47,7 +57,9 @@ final class SearchModel: ObservableObject {
     var searched: NameMatcher?
     /// Items added by hand (dropped or chosen). They stay in the list across
     /// searches until the list is cleared.
-    var pickedPaths: [String] = []
+    var pickedItems: [FoundItem] = []
+    /// Hand-picked items the user unchecked, so rebuilding the list leaves them so.
+    var uncheckedPicked: Set<String> = []
     /// Items taken out of the list. Later searches leave them out too, until
     /// another folder is opened or the list is cleared.
     var removedPaths: Set<String> = []
@@ -60,6 +72,7 @@ final class SearchModel: ObservableObject {
     private(set) var generation = 0
     private(set) var searchTask: Task<Void, Never>?
     var datesTask: Task<Void, Never>?
+    var addTask: Task<Void, Never>?
     var planTask: Task<Void, Never>?
     /// How long typing must pause before the plan is worked out again.
     static let replanDelay: Duration = .milliseconds(150)
@@ -71,10 +84,10 @@ final class SearchModel: ObservableObject {
     var selectedItems: [FoundItem] { items.filter { selection.contains($0.id) } }
     var canSearch: Bool { folder != nil && !isBusy }
     var canAct: Bool { searched != nil && !selection.isEmpty && !isBusy && !isPlanning }
-    var canStop: Bool { isSearching || isReadingDates }
-    /// An empty search lists everything, which is fine to rename but far too
-    /// broad to throw away in one click.
-    var canTrash: Bool { canAct && !(searched?.matchesEverything ?? true) }
+    var canStop: Bool { isSearching || isReadingDates || isAdding }
+    /// An empty search lists everything, and so does a folder added with its
+    /// contents: fine to rename, but far too broad to throw away in one click.
+    var canTrash: Bool { canAct && selectionMatches }
 
     func chooseFolder() {
         let panel = NSOpenPanel()
@@ -92,13 +105,14 @@ final class SearchModel: ObservableObject {
             status = String(localized: "Not a folder: \(url.lastPathComponent)")
             return
         }
-        do { try FileScanner.refuseIfInsidePackage(url) } catch {
+        do { try FileScanner.refuseIfInsidePackage(FileScanner.realFolder(url)) } catch {
             status = error.localizedDescription
             return
         }
         removedPaths = []
-        folder = url
-        recentFolders = RecentFolders.remember(url)
+        let real = FileScanner.realFolder(url)
+        folder = real
+        recentFolders = RecentFolders.remember(real)
     }
 
     func relativeLocation(of item: FoundItem) -> String {
@@ -115,7 +129,7 @@ final class SearchModel: ObservableObject {
     /// Starts a search. A search or a reading of photo dates still running is
     /// stopped first, and the new one waits until it has.
     func startSearch() {
-        guard folder != nil else { return }
+        guard folder != nil, !isAdding else { return }
         let previous = (search: searchTask, dates: datesTask)
         stop()
         searchTask = Task {
@@ -125,42 +139,58 @@ final class SearchModel: ObservableObject {
         }
     }
 
-    /// Stops a search, or a reading of photo dates, in progress.
+    /// Stops a search, a reading of photo dates, or the adding of a folder.
     func stop() {
+        cancelSearch()
+        addTask?.cancel()
+    }
+
+    private func cancelSearch() {
         searchTask?.cancel()
         datesTask?.cancel()
+    }
+
+    var scanOptions: ScanOptions {
+        ScanOptions(includeFiles: includeFiles, includeFolders: includeFolders,
+                    includeHidden: includeHidden, filters: filters.scanFilters)
     }
 
     func search() async {
         guard canSearch, let folder else { return }
         let matcher: NameMatcher
         do {
-            matcher = try NameMatcher(term: term, caseSensitive: caseSensitive, useRegex: useRegex)
+            matcher = try makeMatcher()
         } catch {
             status = String(localized: "Invalid regular expression: \(error.localizedDescription)")
             return
         }
-        let options = ScanOptions(includeFiles: includeFiles, includeFolders: includeFolders,
-                                  includeHidden: includeHidden, filters: filters.scanFilters)
+        let options = scanOptions
         generation += 1
         let mine = generation
         isBusy = true
         isSearching = true
         status = String(localized: "Searching…")
-        defer {
+        // Before anything else that sets `isBusy`, such as reading photo dates.
+        func finishSearching() {
             isBusy = false
             isSearching = false
         }
         do {
-            let found = useSpotlight
-                ? try await SpotlightSearch.run(root: folder, matcher: matcher, options: options)
-                : try await runDetached { try FileScanner.scan(root: folder, matcher: matcher, options: options) }
+            let result = useSpotlight
+                ? ScanResult(items: try await SpotlightSearch.run(root: folder, matcher: matcher, options: options), skipped: [])
+                : try await runDetached { try FileScanner.survey(root: folder, matcher: matcher, options: options) }
+            finishSearching()
             guard mine == generation else { return }
+            let found = result.items
+            searchNotes = useSpotlight
+                ? [String(localized: "Spotlight lists only what it has indexed. Turn it off for a complete search.")]
+                : SkippedPlace.notes(result.skipped)
             searched = matcher
+            rememberUnchecked()
             items = found.filter { !removedPaths.contains($0.id) }
             takenDates = [:]
             datesTried = []
-            selection = Set(items.map(\.id))
+            selection = Set(items.map(\.id)).subtracting(uncheckedPicked)
             mergePicked()
             replan()
             highlighted = []
@@ -168,22 +198,28 @@ final class SearchModel: ObservableObject {
             if found.isEmpty, useSpotlight {
                 status += " " + String(localized: "(Spotlight may not have indexed this folder.)")
             }
-            isBusy = false
-            isSearching = false
             loadTakenDatesIfNeeded()
         } catch is CancellationError {
+            finishSearching()
             guard mine == generation else { return }
+            mergePicked()
+            replan()
             status = String(localized: "Search stopped.")
         } catch {
+            finishSearching()
             guard mine == generation else { return }
+            mergePicked()
+            replan()
             status = String(localized: "Search error: \(error.localizedDescription)")
         }
     }
 
     private func discardResults() {
         generation += 1
-        stop()
+        cancelSearch()
+        searchNotes = []
         guard searched != nil || !items.isEmpty else { return }
+        rememberUnchecked()
         searched = nil
         items = []
         selection = []
@@ -196,6 +232,6 @@ final class SearchModel: ObservableObject {
 
     func setPlan(_ steps: [RenameStep]) {
         plan = steps
-        planByID = Dictionary(uniqueKeysWithValues: steps.map { ($0.id, $0) })
+        planByID = Dictionary(steps.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 }

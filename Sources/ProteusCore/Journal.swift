@@ -80,21 +80,32 @@ extension Journal {
     /// Where an item at `path` before the action is now, following its own
     /// move and any move of a folder above it. With `undoing`, the reverse.
     public func relocate(_ path: String, undoing: Bool) -> String {
-        // `/var` and `/private/var` are one place; a path that no longer
-        // exists cannot be resolved on disk, so this is done by its text.
-        func clean(_ url: URL) -> String {
-            let path = url.standardizedFileURL.path
-            let aliased = ["/private/var/", "/private/tmp/", "/private/etc/"].contains { path.hasPrefix($0) }
-            return aliased ? String(path.dropFirst("/private".count)) : path
-        }
+        relocate([path], undoing: undoing)[0]
+    }
+
+    /// As above for many paths, reading the record only once.
+    public func relocate(_ paths: [String], undoing: Bool) -> [String] {
         // Every entry is recorded with the folders above it under their old
         // names (they are renamed later, being shallower), so entries are
-        // looked up by the path in old names. The path is read one component
-        // at a time, keeping it both in old names and in current names.
+        // looked up by the path in old names.
         let moves = Dictionary(entries.map { entry in
-            (key: clean(undoing ? entry.current : entry.original),
-             value: (to: clean(undoing ? entry.original : entry.current), inPlace: entry.isInPlace))
-        }.map { ($0.key, $0.value) }, uniquingKeysWith: { first, _ in first })
+            (Self.clean(undoing ? entry.current : entry.original),
+             (to: Self.clean(undoing ? entry.original : entry.current), inPlace: entry.isInPlace))
+        }, uniquingKeysWith: { first, _ in first })
+        return paths.map { Self.relocate($0, moves: moves, undoing: undoing) }
+    }
+
+    /// `/var` and `/private/var` are one place; a path that no longer
+    /// exists cannot be resolved on disk, so this is done by its text.
+    private static func clean(_ url: URL) -> String {
+        let path = url.standardizedFileURL.path
+        let aliased = ["/private/var/", "/private/tmp/", "/private/etc/"].contains { path.hasPrefix($0) }
+        return aliased ? String(path.dropFirst("/private".count)) : path
+    }
+
+    /// The path is read one component at a time, keeping it both in old names
+    /// and in current names.
+    private static func relocate(_ path: String, moves: [String: (to: String, inPlace: Bool)], undoing: Bool) -> String {
         var old = ""
         var now = ""
         for component in URL(fileURLWithPath: clean(URL(fileURLWithPath: path))).pathComponents.dropFirst() {

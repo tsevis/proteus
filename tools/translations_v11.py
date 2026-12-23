@@ -151,11 +151,6 @@ T = {
     "To rename: %lld": ["Για μετονομασία: %lld", "Da rinominare: %lld", "Umzubenennen: %lld",
                         "До перейменування: %lld"],
     "Transform": ["Μετασχηματισμός", "Trasforma", "Umwandeln", "Перетворення"],
-    "Type a name to search for first: an empty search lists everything.": [
-        "Γράψε πρώτα ένα όνομα για αναζήτηση: η κενή αναζήτηση δείχνει τα πάντα.",
-        "Scrivi prima un nome da cercare: una ricerca vuota elenca tutto.",
-        "Gib zuerst einen Suchbegriff ein: Eine leere Suche listet alles auf.",
-        "Спершу введіть назву для пошуку: порожній пошук показує все."],
     "UPPERCASE": ["ΚΕΦΑΛΑΙΑ", "MAIUSCOLO", "GROSSBUCHSTABEN", "ВЕЛИКІ ЛІТЕРИ"],
     "Unchanged": ["Χωρίς αλλαγή", "Invariato", "Unverändert", "Без змін"],
     "Uncheck": ["Αποεπιλογή", "Deseleziona", "Markierung aufheben", "Зняти позначку"],

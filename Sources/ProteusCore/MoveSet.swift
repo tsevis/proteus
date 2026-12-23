@@ -49,22 +49,49 @@ struct MoveResult: Sendable {
 /// against the disk as it is made.
 enum MoveSet {
     static func perform(_ moves: [PlannedMove]) -> [MoveResult] {
-        var pending = moves
+        let slots = moves.map { (source: slot($0.source), destination: slot($0.destination)) }
+        // How many pending moves still sit at each name, and who waits for it.
+        var occupied = slots.reduce(into: [String: Int]()) { $0[$1.source, default: 0] += 1 }
+        let waiting = Dictionary(grouping: moves.indices.filter { slots[$0].source != slots[$0].destination }) {
+            slots[$0].destination
+        }
+        var current = moves
+        var settled = Set<Int>()
+        var parked = Set<Int>()
         var results: [MoveResult] = []
-        while !pending.isEmpty {
-            let sources = Set(pending.map { slot($0.source) })
-            let ready = pending.filter { slot($0.destination) == slot($0.source) || !sources.contains(slot($0.destination)) }
-            guard !ready.isEmpty else {
-                let first = pending.removeFirst()
-                switch park(first) {
-                case .success(let parked): pending.append(parked)
-                case .failure(let error): results.append(MoveResult(move: first, error: error, location: nil))
-                }
-                continue
+        var ready = moves.indices.filter { slots[$0].source == slots[$0].destination || occupied[slots[$0].destination] == nil }
+
+        /// Frees one item's name; whoever waited for it can go once nobody holds it.
+        func leave(_ name: String) {
+            let left = (occupied[name] ?? 1) - 1
+            occupied[name] = left > 0 ? left : nil
+            if left <= 0 { ready += (waiting[name] ?? []).filter { !settled.contains($0) } }
+        }
+        func drain() {
+            var next = 0
+            while next < ready.count {
+                let index = ready[next]
+                next += 1
+                guard settled.insert(index).inserted else { continue }
+                results.append(complete(current[index]))
+                if !parked.contains(index) { leave(slots[index].source) }
             }
-            let readyTags = Set(ready.map(\.tag))
-            pending.removeAll { readyTags.contains($0.tag) }
-            results += ready.map(complete)
+            ready = []
+        }
+
+        drain()
+        // Whatever is left waits in a circle: park one item, and the rest follow.
+        for index in moves.indices where !settled.contains(index) {
+            switch park(current[index]) {
+            case .success(let move):
+                current[index] = move
+                parked.insert(index)
+            case .failure(let error):
+                settled.insert(index)
+                results.append(MoveResult(move: current[index], error: error, location: nil))
+            }
+            leave(slots[index].source)
+            drain()
         }
         return results
     }

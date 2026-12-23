@@ -71,6 +71,11 @@ struct ContentView: View {
         return model.renameExamples + note + "\n\n" + String(localized: "You can undo this afterwards.")
     }
 
+    /// Each reason once, whether the search or the adding of items met it.
+    private var notes: [String] {
+        model.searchNotes + model.addNotes.filter { !model.searchNotes.contains($0) }
+    }
+
     private var statusLine: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
@@ -82,9 +87,12 @@ struct ContentView: View {
                     ForEach(model.failures, id: \.self) { failure in
                         Text(verbatim: failure).font(.caption).foregroundStyle(.red)
                     }
+                    ForEach(notes, id: \.self) { note in
+                        Text(verbatim: note).font(.caption).foregroundStyle(.orange).help(note)
+                    }
                 }
             }
-            .frame(maxHeight: model.failures.isEmpty ? 0 : 60)
+            .frame(maxHeight: model.failures.isEmpty && notes.isEmpty ? 0 : 60)
         }
     }
 }
