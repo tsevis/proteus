@@ -46,7 +46,8 @@ public struct NameMatcher: Sendable {
         matchesEverything || !ranges(inShown: displayed(name)).isEmpty
     }
 
-    /// Returns the name with every occurrence of the term replaced.
+    /// Returns the name with every occurrence of the term replaced. With an
+    /// empty replacement, no double space is left where the term was.
     /// In regex mode the replacement may use $1, $2… for captured groups.
     /// Zero-length regex matches (`x*`, `^`, `\b`) are ignored, so a pattern
     /// can never select or rewrite a name it does not visibly contain.
@@ -57,8 +58,23 @@ public struct NameMatcher: Sendable {
         guard !edits.isEmpty else { return name }
         let result = NSMutableString(string: source)
         // From the end, so earlier ranges stay valid.
-        for edit in edits.reversed() { result.replaceCharacters(in: edit.range, with: edit.text) }
+        for edit in edits.reversed() {
+            let range = replacement.isEmpty ? Self.withDoubledSpace(edit.range, in: result) : edit.range
+            result.replaceCharacters(in: range, with: edit.text)
+        }
         return Self.diskForm(result as String)
+    }
+
+    /// A word deleted from between two spaces takes the one after it along,
+    /// so the words around it stay one space apart.
+    private static func withDoubledSpace(_ range: NSRange, in text: NSString) -> NSRange {
+        func isSpace(_ index: Int) -> Bool {
+            UnicodeScalar(text.character(at: index)).map(CharacterSet.whitespaces.contains) ?? false
+        }
+        guard range.location > 0, isSpace(range.location - 1) else { return range }
+        var end = NSMaxRange(range)
+        while end < text.length, isSpace(end) { end += 1 }
+        return NSRange(location: range.location, length: end - range.location)
     }
 
     /// The form of `name` the table shows, and that `ranges` refers to.
