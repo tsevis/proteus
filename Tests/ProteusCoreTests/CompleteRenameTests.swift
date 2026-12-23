@@ -247,6 +247,10 @@ import Testing
     // set it apart: "Αρχείο 1.txt" became " 1.txt", which looks right in a list.
     @Test(arguments: [
         ("Αρχείο 1.txt", "", "1.txt"), ("1 Αρχείο.txt", "", "1.txt"), ("Αρχείο\u{00A0}1.txt", "", "1.txt"),
+        // Between two words one space stays, not two.
+        ("Α Αρχείο Β.txt", "", "Α Β.txt"), ("Α Αρχείο αρχείο Β.txt", "", "Α Β.txt"), ("Α Αρχείο\u{00A0}Β.txt", "", "Α Β.txt"),
+        // Double spaces elsewhere are not this deletion's to change.
+        ("Α  Β Αρχείο Γ.txt", "", "Α  Β Γ.txt"), ("Α-Αρχείο Β.txt", "", "Α- Β.txt"),
         // Spaces the name already had at that end, or that were typed, stay.
         (" 1 Αρχείο.txt", "", " 1.txt"), ("Αρχείο 1.txt", " x", " x 1.txt"),
     ], [true, false])
