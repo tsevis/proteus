@@ -24,8 +24,8 @@ There are two ways to say what the new name should be.
 ### Find & Replace
 
 Replace the text you searched for with something else, or with nothing to
-remove it. Removing a word also removes the extra space it would leave behind,
-or the doubled dash or underscore. Then, if you like, apply a ready-made transform to the whole name:
+remove it. Removing a word also removes the extra space, dash or underscore it
+would leave behind. Then, if you like, apply a ready-made transform to the whole name:
 
 | Transform | `Γιάννης Logo Final.PNG` becomes (Keep extension off) |
 |---|---|

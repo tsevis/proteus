@@ -252,6 +252,9 @@ import Testing
         // The same for dashes and underscores, with spaces around them or not.
         ("Α_Αρχείο_Β.txt", "", "Α_Β.txt"), ("Α-Αρχείο-Αρχείο-Β.txt", "", "Α-Β.txt"), ("Α – Αρχείο – Β.txt", "", "Α – Β.txt"),
         ("Α - Αρχείο Β.txt", "", "Α - Β.txt"), ("Α_Αρχείο-Β.txt", "", "Α_-Β.txt"), ("Α__Β_Αρχείο_Γ.txt", "", "Α__Β_Γ.txt"),
+        // Nor does one stay at an end the word was cut from, unless it was there.
+        ("Αρχείο_1.txt", "", "1.txt"), ("1 – Αρχείο.txt", "", "1.txt"), ("Αρχείο-1-Αρχείο.txt", "", "1.txt"),
+        ("_1-Αρχείο.txt", "", "_1.txt"), ("Αρχείο 1_.txt", "", "1_.txt"),
         // Double spaces elsewhere are not this deletion's to change.
         ("Α  Β Αρχείο Γ.txt", "", "Α  Β Γ.txt"), ("Α-Αρχείο Β.txt", "", "Α- Β.txt"),
         // Spaces the name already had at that end, or that were typed, stay.
