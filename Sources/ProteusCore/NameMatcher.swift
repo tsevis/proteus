@@ -181,7 +181,7 @@ extension NameMatcher {
                              transform: NameTransform) -> String {
         let parts = NameParts(item.name, isDirectory: item.isDirectory)
         // Only a deletion: spaces typed as part of a replacement are meant.
-        let tidy = { replacement.isEmpty ? Self.withoutNewOuterSpaces($0, comparedTo: parts.stem) : $0 }
+        let tidy = { replacement.isEmpty ? Self.withoutNewOuterSeparators($0, comparedTo: parts.stem) : $0 }
         guard keepExtension else {
             let new = NameParts(replacing(in: item.name, with: replacement), isDirectory: item.isDirectory)
             return transform.apply(toName: NameParts.join(tidy(new.stem), new.ext), isDirectory: item.isDirectory)
@@ -190,13 +190,13 @@ extension NameMatcher {
         return NameParts.join(stem, parts.ext)
     }
 
-    /// Drops the space a deleted word leaves at either end of a name. An end
-    /// that already had a space keeps what it has.
-    private static func withoutNewOuterSpaces(_ new: String, comparedTo old: String) -> String {
-        var result = Substring(new)
-        if old.first?.isWhitespace != true { result = result.drop(while: \.isWhitespace) }
-        if old.last?.isWhitespace != true {
-            while result.last?.isWhitespace == true { result.removeLast() }
+    /// Drops the spaces, dashes and underscores a deleted word leaves at either
+    /// end of a name. An end that already had one keeps what it has.
+    private static func withoutNewOuterSeparators(_ new: String, comparedTo old: String) -> String {
+        var result = Substring(new).unicodeScalars
+        if old.unicodeScalars.first.map(isSeparator) != true { result = result.drop(while: isSeparator) }
+        if old.unicodeScalars.last.map(isSeparator) != true {
+            while result.last.map(isSeparator) == true { result.removeLast() }
         }
         return String(result)
     }
